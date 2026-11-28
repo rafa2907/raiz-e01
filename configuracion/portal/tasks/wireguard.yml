@@ -1,0 +1,31 @@
+---
+- name: Leer llaves WireGuard locales desde .secrets/wireguard
+  ansible.builtin.set_fact:
+    wg_server_priv: "{{ lookup('file', secrets_dir + '/wireguard/server_private.key') | trim }}"
+    wg_server_pub: "{{ lookup('file', secrets_dir + '/wireguard/server_public.key') | trim }}"
+    wg_lab_priv: "{{ lookup('file', secrets_dir + '/wireguard/lab_private.key') | trim }}"
+    wg_lab_pub: "{{ lookup('file', secrets_dir + '/wireguard/lab_public.key') | trim }}"
+  no_log: true
+
+- name: Renderizar configuración /etc/wireguard/wg0.conf en la nube
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: /etc/wireguard/wg0.conf
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Reiniciar WireGuard
+
+- name: Habilitar e iniciar wg-quick@wg0
+  ansible.builtin.systemd:
+    name: wg-quick@wg0
+    enabled: true
+    state: started
+
+- name: Generar archivo cliente WireGuard para laboratorio en local (.secrets/wireguard/wg-raiz-lab.conf)
+  ansible.builtin.template:
+    src: wg-raiz-lab.conf.j2
+    dest: "{{ secrets_dir }}/wireguard/wg-raiz-lab.conf"
+    mode: "0600"
+  delegate_to: localhost
+  become: false

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BACKUP_DIR="/var/backups/raiz-trazabilidad"
+TIMESTAMP="$(date -u +%Y%m%d_%H%M%S)"
+DUMP_FILE="${BACKUP_DIR}/trazabilidad_${TIMESTAMP}.sql.gz"
+mkdir -p "${BACKUP_DIR}"
+
+if [[ "${1:-}" == "--restore-test" ]]; then
+  LATEST="$(ls -1t "${BACKUP_DIR}"/trazabilidad_*.sql.gz 2>/dev/null | head -n 1 || true)"
+  if [[ -z "${LATEST}" ]]; then
+    echo "No hay respaldos previos; generando uno ahora..."
+    "$0"
+    LATEST="$(ls -1t "${BACKUP_DIR}"/trazabilidad_*.sql.gz | head -n 1)"
+  fi
+  echo "Probando restauración de ${LATEST} en BD temporal trazabilidad_restore_check..."
+  docker exec raiz-portal-db psql -U raiz_app -d postgres -c "DROP DATABASE IF EXISTS trazabilidad_restore_check;" >/dev/null
+  docker exec raiz-portal-db psql -U raiz_app -d postgres -c "CREATE DATABASE trazabilidad_restore_check;" >/dev/null
+  gzip -dc "${LATEST}" | docker exec -i raiz-portal-db psql -U raiz_app -d trazabilidad_restore_check >/dev/null
+  COUNT="$(docker exec raiz-portal-db psql -U raiz_app -d trazabilidad_restore_check -tAc "SELECT COUNT(*) FROM lotes;")"
+  docker exec raiz-portal-db psql -U raiz_app -d postgres -c "DROP DATABASE IF EXISTS trazabilidad_restore_check;" >/dev/null
+  echo "RESTORE_TEST_OK: lotes recuperados = ${COUNT}"
+  exit 0
+fi
+
+docker exec raiz-portal-db pg_dump -U raiz_app -d trazabilidad | gzip -c > "${DUMP_FILE}"
+sha256sum "${DUMP_FILE}" > "${DUMP_FILE}.sha256"
+find "${BACKUP_DIR}" -name "trazabilidad_*.sql.gz*" -mtime +14 -delete
+echo "Respaldo generado: ${DUMP_FILE}"

@@ -1,0 +1,7 @@
+equipo           = "e01"
+responsable      = "rgarcia"
+fecha_expiracion = "2026-12-15"
+location         = "eastus"
+vm_size          = "Standard_B1s"
+ssh_allowed_cidr = "0.0.0.0/0"
+vpn_allowed_cidr = "0.0.0.0/0"

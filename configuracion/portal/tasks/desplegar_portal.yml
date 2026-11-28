@@ -1,0 +1,69 @@
+---
+- name: Crear directorios del portal y respaldos
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /opt/raiz/portal
+    - /var/backups/raiz-trazabilidad
+
+- name: Sincronizar código del portal de trazabilidad
+  ansible.posix.synchronize:
+    src: "{{ portal_local_src }}/"
+    dest: /opt/raiz/portal/
+    delete: false
+    rsync_opts:
+      - "--exclude=.env"
+      - "--exclude=__pycache__"
+
+- name: Cargar secretos de portal.env local
+  ansible.builtin.set_fact:
+    portal_env_raw: "{{ lookup('file', secrets_dir + '/portal.env') }}"
+  no_log: true
+
+- name: Renderizar /opt/raiz/portal/.env
+  ansible.builtin.template:
+    src: portal.env.j2
+    dest: /opt/raiz/portal/.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Levantar pila Docker Compose del portal (idempotente)
+  ansible.builtin.command:
+    cmd: docker compose up -d --build --remove-orphans
+    chdir: /opt/raiz/portal
+  register: compose_up
+  changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr"
+
+- name: Instalar script de respaldo automático de base de datos
+  ansible.builtin.template:
+    src: backup_trazabilidad.sh.j2
+    dest: /opt/raiz/portal/backup_trazabilidad.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Programar respaldo automático diario en cron
+  ansible.builtin.cron:
+    name: "Respaldo automático BD trazabilidad RAÍZ"
+    minute: "15"
+    hour: "2"
+    job: "/opt/raiz/portal/backup_trazabilidad.sh >> /var/log/raiz-backup.log 2>&1"
+    cron_file: raiz-backup-trazabilidad
+    user: root
+
+- name: Verificar salud del portal por HTTPS público
+  ansible.builtin.uri:
+    url: "https://{{ portal_domain }}/api/health"
+    method: GET
+    status_code: 200
+    validate_certs: true
+  register: health_check
+  retries: 18
+  delay: 10
+  until: health_check.status == 200

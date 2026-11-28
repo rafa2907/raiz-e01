@@ -1,0 +1,62 @@
+---
+- name: Configurar hostname nube-app01
+  ansible.builtin.hostname:
+    name: nube-app01
+
+- name: Registrar nube-app01 en /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "10.20.1.10 nube-app01.int.litoralcafe.mx nube-app01"
+    regexp: "^10\\.20\\.1\\.10\\s+"
+    state: present
+
+- name: Instalar Docker, WireGuard y herramientas base
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+      - wireguard-tools
+      - ufw
+      - curl
+      - jq
+      - ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Habilitar e iniciar Docker
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Habilitar reenvío IPv4 para túnel VPN
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Permitir puertos mínimos en UFW (22, 80, 443, 51820/udp)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+  loop:
+    - { port: "22", proto: "tcp" }
+    - { port: "80", proto: "tcp" }
+    - { port: "443", proto: "tcp" }
+    - { port: "51820", proto: "udp" }
+
+- name: Permitir tráfico entrante desde túnel WireGuard wg0
+  community.general.ufw:
+    rule: allow
+    interface: wg0
+    direction: in
+
+- name: Activar UFW con política entrante denegada
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

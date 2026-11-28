@@ -1,0 +1,9 @@
+---
+- name: Configurar sistema base y firewall UFW
+  ansible.builtin.include_tasks: base_y_firewall.yml
+
+- name: Configurar túnel WireGuard laboratorio-nube
+  ansible.builtin.include_tasks: wireguard.yml
+
+- name: Desplegar portal de trazabilidad y respaldos
+  ansible.builtin.include_tasks: desplegar_portal.yml

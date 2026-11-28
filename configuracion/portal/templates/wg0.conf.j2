@@ -1,0 +1,10 @@
+[Interface]
+Address = 10.10.240.1/24
+ListenPort = 51820
+PrivateKey = {{ wg_server_priv }}
+
+[Peer]
+# Laboratorio RAIZ (HQ-XAL / Operador)
+PublicKey = {{ wg_lab_pub }}
+AllowedIPs = 10.10.240.2/32, 10.10.0.0/16
+PersistentKeepalive = 25

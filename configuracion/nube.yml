@@ -1,0 +1,10 @@
+---
+- name: Configurar nodo en nube pública (nube-app01)
+  hosts: nube
+  become: true
+  gather_facts: true
+  vars:
+    portal_local_src: "{{ playbook_dir }}/../contenedores/portal"
+    secrets_dir: "{{ playbook_dir }}/../.secrets"
+  roles:
+    - role: portal

@@ -1,0 +1,11 @@
+---
+# Playbook maestro del equipo RAÍZ
+- name: Configurar sede NUBE (Integrante D)
+  ansible.builtin.import_playbook: nube.yml
+  tags: [nube, portal]
+
+# Espacios preparados para Integrantes A, B y C:
+# - import_playbook: directorio.yml   # tags: [directorio]
+# - import_playbook: correo.yml       # tags: [correo]
+# - import_playbook: almacenamiento.yml # tags: [almacenamiento]
+# - import_playbook: monitoreo.yml    # tags: [monitoreo]

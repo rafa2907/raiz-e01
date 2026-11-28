@@ -1,0 +1,10 @@
+{$SITE_ADDRESS::80} {
+    encode gzip
+    reverse_proxy portal-app:8000
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}

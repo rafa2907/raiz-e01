@@ -1,0 +1,26 @@
+# Secretos, llaves y variables locales
+.env
+.secrets/
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Estado y variables de OpenTofu / Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+
+# Inventarios dinámicos generados
+configuracion/inventarios/nube_hosts.ini
+
+# Resultados temporales de pruebas de carga
+pruebas/carga/resultados/*.json
+
+# Python y entornos virtuales
+__pycache__/
+*.pyc
+.venv/
+venv/
