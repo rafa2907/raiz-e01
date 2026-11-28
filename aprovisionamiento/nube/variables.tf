@@ -7,7 +7,7 @@ variable "equipo" {
 variable "responsable" {
   description = "Identificador o matrícula del responsable"
   type        = string
-  default     = "rgarcia"
+  default     = "zS24013088"
 }
 
 variable "fecha_expiracion" {
@@ -19,13 +19,13 @@ variable "fecha_expiracion" {
 variable "location" {
   description = "Región de Azure for Students"
   type        = string
-  default     = "eastus"
+  default     = "northcentralus"
 }
 
 variable "vm_size" {
   description = "Tamaño de la máquina virtual en Azure"
   type        = string
-  default     = "Standard_B1s"
+  default     = "Standard_B2als_v2"
 }
 
 variable "ssh_public_key_path" {
@@ -55,13 +55,13 @@ variable "vm_image_publisher" {
 variable "vm_image_offer" {
   description = "Offer de la imagen Linux"
   type        = string
-  default     = "debian-12"
+  default     = "debian-13"
 }
 
 variable "vm_image_sku" {
   description = "SKU de la imagen Linux"
   type        = string
-  default     = "12-gen2"
+  default     = "13-gen2"
 }
 
 variable "vm_image_version" {

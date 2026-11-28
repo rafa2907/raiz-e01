@@ -1,0 +1,22 @@
+=== Verificando salud del portal en https://trazabilidad.52-237-174-120.sslip.io ===
+{
+    "status": "ok",
+    "service": "portal-trazabilidad",
+    "node": "nube-app01",
+    "db": "connected",
+    "lots_count": 1400,
+    "oidc_enabled": false,
+    "uptime_seconds": 597.95
+}
+=== Verificando listado de lotes ===
+Total lotes: 50
+=== Verificando integridad SHA-256 de lote semilla ===
+Integridad SHA-256 OK: GLC-2026-COA-001
+=== Verificando métricas ===
+# HELP raiz_portal_requests_total Total de peticiones HTTP atendidas
+# TYPE raiz_portal_requests_total counter
+raiz_portal_requests_total{node="nube-app01"} 10232
+# HELP raiz_portal_errors_total Total de errores HTTP 5xx
+# TYPE raiz_portal_errors_total counter
+raiz_portal_errors_total{node="nube-app01"} 0
+VERIFICACION_COMPLETA_OK

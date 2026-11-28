@@ -14,6 +14,14 @@
   ansible.posix.synchronize:
     src: "{{ portal_local_src }}/"
     dest: /opt/raiz/portal/
+    archive: false
+    recursive: true
+    checksum: true
+    links: true
+    perms: false
+    times: false
+    owner: false
+    group: false
     delete: false
     rsync_opts:
       - "--exclude=.env"
@@ -35,10 +43,10 @@
 
 - name: Levantar pila Docker Compose del portal (idempotente)
   ansible.builtin.command:
-    cmd: docker compose up -d --build --remove-orphans
+    cmd: docker-compose up -d --build --remove-orphans
     chdir: /opt/raiz/portal
   register: compose_up
-  changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr"
+  changed_when: "'Creating' in compose_up.stderr or 'Recreating' in compose_up.stderr"
 
 - name: Instalar script de respaldo automático de base de datos
   ansible.builtin.template:

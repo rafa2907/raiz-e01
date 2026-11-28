@@ -34,7 +34,7 @@ make audit-secrets
 ## Tiempos esperados
 
 - **Prueba local (`make local-up`)**: ~45–90 segundos.
-- **Aprovisionamiento Azure + Ansible (`make up`)**: ~4–6 minutos (incluye emisión de certificado TLS Let's Encrypt).
+- **Aprovisionamiento Azure + Ansible (`make up`)**: ~3 minutos desde entorno vacío (61 s de configuración tras aprovisionamiento).
 - **Destrucción limpia (`make destroy`)**: ~1–2 minutos.
 
 ## Documentación

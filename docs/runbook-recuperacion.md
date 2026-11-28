@@ -1,8 +1,8 @@
 # Runbook de Recuperación ante Desastres — Proyecto RAÍZ (Sede NUBE)
 
 ## Objetivo de Tiempo de Recuperación (RTO)
-- **RTO declarado (falla de contenedor / aplicación):** <= 2 minutos.
-- **RTO declarado (destrucción total de VM en Azure):** <= 7 minutos.
+- **RTO medido (reconfiguración / caída de contenedor):** `47–61 segundos` mediante `make up`.
+- **RTO declarado (destrucción total de VM en Azure):** `<= 4 minutos` mediante `make up`.
 
 ## Escenario 1: Caída de contenedor (`portal-app`, `portal-db` o `portal-proxy`)
 1. **Detección:** Alerta en Zabbix (`hq-xal-mon01`) o fallo en `GET /api/health`.

@@ -1,0 +1,340 @@
+Secretos listos e idempotentes en /home/rafa/datos/raiz-e01/.secrets
+
+[0m[1mInitializing the backend...[0m
+
+[0m[1mInitializing provider plugins...[0m
+- Finding hashicorp/azurerm versions matching "~> 4.14"...
+- Using previously-installed hashicorp/azurerm v4.81.0
+
+[0m[1m[32mOpenTofu has been successfully initialized![0m[32m[0m
+[0m[32m
+You may now begin working with OpenTofu. Try running "tofu plan" to see
+any changes that are required for your infrastructure. All OpenTofu commands
+should now work.
+
+If you ever set or change modules or backend configuration for OpenTofu,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.[0m
+[0m[1mazurerm_resource_group.nube: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg][0m
+[0m[1mazurerm_virtual_network.nube: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/virtualNetworks/raiz-e01-nube-vnet][0m
+[0m[1mazurerm_public_ip.app01: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/publicIPAddresses/raiz-e01-nube-pip01][0m
+[0m[1mazurerm_network_security_group.app: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/networkSecurityGroups/raiz-e01-nube-nsg01][0m
+[0m[1mazurerm_storage_account.respaldos: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Storage/storageAccounts/raize01nube2df1e4a0][0m
+[0m[1mazurerm_subnet.gestion: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/virtualNetworks/raiz-e01-nube-vnet/subnets/raiz-e01-nube-snet-gestion][0m
+[0m[1mazurerm_subnet.datos: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/virtualNetworks/raiz-e01-nube-vnet/subnets/raiz-e01-nube-snet-datos][0m
+[0m[1mazurerm_subnet.app: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/virtualNetworks/raiz-e01-nube-vnet/subnets/raiz-e01-nube-snet-app][0m
+[0m[1mazurerm_subnet_network_security_group_association.app: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/virtualNetworks/raiz-e01-nube-vnet/subnets/raiz-e01-nube-snet-app][0m
+[0m[1mazurerm_network_interface.app01: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Network/networkInterfaces/raiz-e01-nube-nic01][0m
+[0m[1mazurerm_linux_virtual_machine.app01: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Compute/virtualMachines/raiz-e01-nube-app01][0m
+[0m[1mazurerm_storage_container.respaldos_trazabilidad: Refreshing state... [id=/subscriptions/a8059b8b-1d4d-44c1-a3e3-ebd37f7fac9b/resourceGroups/raiz-e01-nube-rg/providers/Microsoft.Storage/storageAccounts/raize01nube2df1e4a0/blobServices/default/containers/respaldos-trazabilidad][0m
+
+[0m[1m[32mNo changes.[0m[1m Your infrastructure matches the configuration.[0m
+
+[0mOpenTofu has compared your real infrastructure against your configuration and
+found no differences, so no changes are needed.
+[0m[1m[32m
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+[0m[0m[1m[32m
+Outputs:
+
+[0mazure_fqdn = "raiz-e01-nube-2df1e4a0.northcentralus.cloudapp.azure.com"
+location = "northcentralus"
+portal_domain = "trazabilidad.52-237-174-120.sslip.io"
+portal_https_url = "https://trazabilidad.52-237-174-120.sslip.io"
+resource_group_name = "raiz-e01-nube-rg"
+storage_account_name = "raize01nube2df1e4a0"
+storage_container_name = "respaldos-trazabilidad"
+vm_name = "raiz-e01-nube-app01"
+vm_private_ip = "10.20.1.10"
+vm_public_ip = "52.237.174.120"
+vpn_cloud_tunnel_ip = "10.10.240.1"
+vpn_endpoint = "52.237.174.120:51820"
+vpn_lab_tunnel_ip = "10.10.240.2"
+ _____________________________________________________
+< PLAY [Configurar nodo en nube pública (nube-app01)] >
+ -----------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ ____________________________________________________
+< TASK [Esperar disponibilidad de SSH en nube-app01] >
+ ----------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ___________________________________
+< TASK [Recolectar hechos del nodo] >
+ -----------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ________________________________________________________
+< TASK [portal : Configurar sistema base y firewall UFW] >
+ --------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+included: /home/rafa/datos/raiz-e01/configuracion/portal/tasks/base_y_firewall.yml for nube-app01
+ ________________________________________________
+< TASK [portal : Configurar hostname nube-app01] >
+ ------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ____________________________________________________
+< TASK [portal : Registrar nube-app01 en /etc/hosts] >
+ ----------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ __________________________________________________________
+/ TASK [portal : Instalar Docker, WireGuard y herramientas \
+\ base]                                                    /
+ ----------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ____________________________________________
+< TASK [portal : Habilitar e iniciar Docker] >
+ --------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ _______________________________________________________
+< TASK [portal : Habilitar reenvío IPv4 para túnel VPN] >
+ -------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ _________________________________________________________
+/ TASK [portal : Permitir puertos mínimos en UFW (22, 80, \
+\ 443, 51820/udp)]                                        /
+ ---------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01] => (item={'port': '22', 'proto': 'tcp'})
+ok: [nube-app01] => (item={'port': '80', 'proto': 'tcp'})
+ok: [nube-app01] => (item={'port': '443', 'proto': 'tcp'})
+ok: [nube-app01] => (item={'port': '51820', 'proto': 'udp'})
+ ______________________________________________________
+/ TASK [portal : Permitir tráfico entrante desde túnel \
+\ WireGuard wg0]                                       /
+ ------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ____________________________________________________________
+< TASK [portal : Activar UFW con política entrante denegada] >
+ ------------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ _____________________________________________________________
+< TASK [portal : Configurar túnel WireGuard laboratorio-nube] >
+ -------------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+included: /home/rafa/datos/raiz-e01/configuracion/portal/tasks/wireguard.yml for nube-app01
+ ____________________________________________________
+/ TASK [portal : Leer llaves WireGuard locales desde \
+\ .secrets/wireguard]                                /
+ ----------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ _________________________________________
+/ TASK [portal : Renderizar configuración \
+\ /etc/wireguard/wg0.conf en la nube]     /
+ -----------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ __________________________________________________
+< TASK [portal : Habilitar e iniciar wg-quick@wg0] >
+ --------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ _____________________________________________________________
+/ TASK [portal : Generar archivo cliente WireGuard para       \
+\ laboratorio en local (.secrets/wireguard/wg-raiz-lab.conf)] /
+ -------------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01 -> localhost]
+ ___________________________________________________
+/ TASK [portal : Desplegar portal de trazabilidad y \
+\ respaldos]                                        /
+ ---------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+included: /home/rafa/datos/raiz-e01/configuracion/portal/tasks/desplegar_portal.yml for nube-app01
+ __________________________________________________________
+< TASK [portal : Crear directorios del portal y respaldos] >
+ ----------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01] => (item=/opt/raiz/portal)
+ok: [nube-app01] => (item=/var/backups/raiz-trazabilidad)
+ _________________________________________________
+/ TASK [portal : Sincronizar código del portal de \
+\ trazabilidad]                                   /
+ -------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ _____________________________________________________
+< TASK [portal : Cargar secretos de portal.env local] >
+ -----------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ __________________________________________________
+< TASK [portal : Renderizar /opt/raiz/portal/.env] >
+ --------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ________________________________________________________
+/ TASK [portal : Levantar pila Docker Compose del portal \
+\ (idempotente)]                                         /
+ --------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ __________________________________________________________
+/ TASK [portal : Instalar script de respaldo automático de \
+\ base de datos]                                           /
+ ----------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ________________________________________________________
+/ TASK [portal : Programar respaldo automático diario en \
+\ cron]                                                  /
+ --------------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ _____________________________________________________
+/ TASK [portal : Verificar salud del portal por HTTPS \
+\ público]                                            /
+ -----------------------------------------------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+ok: [nube-app01]
+ ____________
+< PLAY RECAP >
+ ------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||
+
+nube-app01                 : ok=25   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+As-built actualizado en /home/rafa/datos/raiz-e01/docs/as-built.md
+Tiempo total nube-up: 49s

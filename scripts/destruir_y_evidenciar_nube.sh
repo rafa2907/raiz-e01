@@ -9,6 +9,7 @@ mkdir -p "${EVID_DIR}"
 TIMESTAMP="$(date -u +%Y%m%d_%H%M%S)"
 LOG_FILE="${EVID_DIR}/destruccion_nube_${TIMESTAMP}.log"
 
+export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
 echo "=== Destrucción de infraestructura en Azure (${TIMESTAMP} UTC) ===" | tee "${LOG_FILE}"
 RG_NAME="$(tofu -chdir="${TF_DIR}" output -raw resource_group_name 2>/dev/null || true)"
 

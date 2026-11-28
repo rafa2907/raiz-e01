@@ -1,6 +1,6 @@
 # Informe de Rendimiento — Portal de Trazabilidad (Proyecto RAÍZ)
 
-Última ejecución automatizada (`k6`): `2026-11-28 02:17 UTC` contra `http://127.0.0.1:8080`.
+Última ejecución automatizada (`k6`): `2026-11-28 03:32 UTC` contra `https://trazabilidad.52-237-174-120.sslip.io`.
 
 ## 1. Línea base de capacidad medida
 

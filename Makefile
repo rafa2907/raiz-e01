@@ -9,7 +9,7 @@ TF_DIR := aprovisionamiento/nube
 PORTAL_DIR := contenedores/portal
 
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
-        nube-plan nube-up nube-validate nube-loadtest nube-destroy \
+        nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy \
         up destroy audit-secrets
 
 help: ## Muestra los comandos disponibles
@@ -47,6 +47,7 @@ local-down: ## Detiene y elimina los contenedores locales
 
 nube-plan: secrets ## Muestra el plan de infraestructura en Azure con OpenTofu
 	@$(WITH_TOOLING) \
+	export ARM_SUBSCRIPTION_ID="$$(az account show --query id -o tsv)"; \
 	MY_IP=$$(curl -fsS https://api.ipify.org 2>/dev/null || echo "0.0.0.0"); \
 	if [ "$$MY_IP" != "0.0.0.0" ]; then export TF_VAR_ssh_allowed_cidr="$${MY_IP}/32"; fi; \
 	tofu -chdir=$(TF_DIR) init -upgrade && \
@@ -54,6 +55,8 @@ nube-plan: secrets ## Muestra el plan de infraestructura en Azure con OpenTofu
 
 nube-up: secrets ## Aprovisiona Azure con OpenTofu y configura el portal con Ansible
 	@$(WITH_TOOLING) \
+	SECONDS=0; \
+	export ARM_SUBSCRIPTION_ID="$$(az account show --query id -o tsv)"; \
 	MY_IP=$$(curl -fsS https://api.ipify.org 2>/dev/null || echo "0.0.0.0"); \
 	if [ "$$MY_IP" != "0.0.0.0" ]; then export TF_VAR_ssh_allowed_cidr="$${MY_IP}/32"; fi; \
 	tofu -chdir=$(TF_DIR) init -upgrade && \
@@ -61,14 +64,35 @@ nube-up: secrets ## Aprovisiona Azure con OpenTofu y configura el portal con Ans
 	PUBLIC_IP=$$(tofu -chdir=$(TF_DIR) output -raw vm_public_ip) && \
 	PORTAL_DOMAIN=$$(tofu -chdir=$(TF_DIR) output -raw portal_domain) && \
 	VPN_ENDPOINT=$$(tofu -chdir=$(TF_DIR) output -raw vpn_endpoint) && \
-	printf "[nube]\nnube-app01 ansible_host=%s ansible_user=raizadmin ansible_ssh_private_key_file=../../.secrets/ssh/raiz_nube_ed25519\n\n[nube:vars]\nportal_domain=%s\nvpn_endpoint=%s\n" "$$PUBLIC_IP" "$$PORTAL_DOMAIN" "$$VPN_ENDPOINT" > configuracion/inventarios/nube_hosts.ini && \
+	printf "[nube]\nnube-app01 ansible_host=%s ansible_user=raizadmin ansible_ssh_private_key_file=$(CURDIR)/.secrets/ssh/raiz_nube_ed25519\n\n[nube:vars]\nportal_domain=%s\nvpn_endpoint=%s\n" "$$PUBLIC_IP" "$$PORTAL_DOMAIN" "$$VPN_ENDPOINT" > configuracion/inventarios/nube_hosts.ini && \
 	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook -i configuracion/inventarios/nube_hosts.ini configuracion/nube.yml && \
-	python3 scripts/actualizar_as_built.py
+	python3 scripts/actualizar_as_built.py && \
+	echo "Tiempo total nube-up: $${SECONDS}s"
 
 nube-validate: ## Valida el portal desplegado en Azure por HTTPS
 	@$(WITH_TOOLING) \
 	URL=$$(tofu -chdir=$(TF_DIR) output -raw portal_https_url) && \
 	bash pruebas/verificar_nube.sh "$$URL"
+
+nube-backup: ## Ejecuta respaldo de BD, prueba --restore-test y sube a Azure Blob Storage
+	@$(WITH_TOOLING) \
+	PUBLIC_IP=$$(tofu -chdir=$(TF_DIR) output -raw vm_public_ip) && \
+	RG_NAME=$$(tofu -chdir=$(TF_DIR) output -raw resource_group_name) && \
+	STORAGE_ACC=$$(tofu -chdir=$(TF_DIR) output -raw storage_account_name) && \
+	STORAGE_CONT=$$(tofu -chdir=$(TF_DIR) output -raw storage_container_name) && \
+	ssh -i "$(CURDIR)/.secrets/ssh/raiz_nube_ed25519" -o StrictHostKeyChecking=no "raizadmin@$$PUBLIC_IP" \
+	  "sudo /opt/raiz/portal/backup_trazabilidad.sh && sudo /opt/raiz/portal/backup_trazabilidad.sh --restore-test" && \
+	mkdir -p .secrets/tmp_backup && \
+	LATEST_FILE=$$(ssh -i "$(CURDIR)/.secrets/ssh/raiz_nube_ed25519" -o StrictHostKeyChecking=no "raizadmin@$$PUBLIC_IP" \
+	  "ls -1t /var/backups/raiz-trazabilidad/trazabilidad_*.sql.gz | head -n 1") && \
+	scp -i "$(CURDIR)/.secrets/ssh/raiz_nube_ed25519" -o StrictHostKeyChecking=no \
+	  "raizadmin@$${PUBLIC_IP}:$${LATEST_FILE}" "raizadmin@$${PUBLIC_IP}:$${LATEST_FILE}.sha256" .secrets/tmp_backup/ && \
+	ACC_KEY=$$(az storage account keys list -g "$$RG_NAME" -n "$$STORAGE_ACC" --query '[0].value' -o tsv) && \
+	for f in .secrets/tmp_backup/trazabilidad_*.sql.gz .secrets/tmp_backup/trazabilidad_*.sha256; do \
+	  az storage blob upload --account-name "$$STORAGE_ACC" --account-key "$$ACC_KEY" --container-name "$$STORAGE_CONT" --file "$$f" --name "$$(basename "$$f")" --overwrite true >/dev/null; \
+	done && \
+	az storage blob list --account-name "$$STORAGE_ACC" --account-key "$$ACC_KEY" --container-name "$$STORAGE_CONT" -o table && \
+	rm -rf .secrets/tmp_backup
 
 nube-loadtest: ## Ejecuta prueba de carga k6 contra Azure y actualiza informe
 	@$(WITH_TOOLING) set -a && source .secrets/portal.env && set +a && \

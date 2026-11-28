@@ -29,7 +29,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 
   if git log -n 1 >/dev/null 2>&1; then
     echo "=== 3. Buscando secretos en historial de commits ==="
-    if git log -p -S "PRIVATE KEY" --oneline | grep -q "BEGIN .* PRIVATE KEY"; then
+    if git log -p -S "PRIVATE KEY" --oneline -- ':!pruebas/auditar_secretos.sh' | grep -q "BEGIN .* PRIVATE KEY"; then
       echo "ERROR: Se encontró llave privada en el historial de Git."
       FAIL=1
     else

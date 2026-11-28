@@ -2,9 +2,16 @@
 - name: Configurar nodo en nube pública (nube-app01)
   hosts: nube
   become: true
-  gather_facts: true
+  gather_facts: false
   vars:
     portal_local_src: "{{ playbook_dir }}/../contenedores/portal"
     secrets_dir: "{{ playbook_dir }}/../.secrets"
+  pre_tasks:
+    - name: Esperar disponibilidad de SSH en nube-app01
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        timeout: 180
+    - name: Recolectar hechos del nodo
+      ansible.builtin.setup:
   roles:
     - role: portal
