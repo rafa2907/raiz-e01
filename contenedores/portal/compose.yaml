@@ -73,8 +73,7 @@ services:
     restart: unless-stopped
     environment:
       ZBX_HOSTNAME: ${ZBX_HOSTNAME:-nube-app01}
-      ZBX_SERVER_HOST: ${ZBX_SERVER_HOST:-10.10.1.20}
-      ZBX_ACTIVESERVERS: ${ZBX_SERVER_HOST:-10.10.1.20}
+      ZBX_SERVER_HOST: ${ZBX_SERVER_HOST:-10.10.1.20,10.10.240.2}
       ZBX_METADATA: "Linux RAIZ-NUBE portal-trazabilidad"
     ports:
       - "${ZBX_LISTEN_IP:-127.0.0.1}:10050:10050"
