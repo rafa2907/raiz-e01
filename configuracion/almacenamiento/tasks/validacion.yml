@@ -1,0 +1,32 @@
+---
+- name: Verificar estado sano del arreglo RAID 5
+  ansible.builtin.command: cat /proc/mdstat
+  register: val_mdstat
+  changed_when: false
+  failed_when: "'md0 : active raid5' not in val_mdstat.stdout or '[UUU]' not in val_mdstat.stdout"
+
+- name: Verificar montaje XFS con cuotas activas
+  ansible.builtin.command: "findmnt -n -o FSTYPE,OPTIONS {{ nas_mount_point }}"
+  register: val_mount
+  changed_when: false
+  failed_when: "'xfs' not in val_mount.stdout or 'grpquota' not in val_mount.stdout"
+
+- name: Verificar exportación NFS activa
+  ansible.builtin.command: exportfs -v
+  register: val_nfs
+  changed_when: false
+  failed_when: "'/srv/nas/evidencias' not in val_nfs.stdout"
+
+- name: Verificar recursos compartidos Samba
+  ansible.builtin.command: smbclient -L //127.0.0.1 -N
+  register: val_smb
+  changed_when: false
+  failed_when: "'evidencias-coatepec' not in val_smb.stdout or 'ti' not in val_smb.stdout"
+
+- name: Mostrar resumen de validación de almacenamiento
+  ansible.builtin.debug:
+    msg:
+      - "RAID 5: ACTIVO [UUU]"
+      - "Montaje: {{ val_mount.stdout }}"
+      - "Samba: recursos compartidos publicados correctamente"
+      - "NFSv4: /srv/nas/evidencias exportado correctamente"

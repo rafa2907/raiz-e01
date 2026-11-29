@@ -1,0 +1,4 @@
+# Exportaciones NFSv4 administradas por Ansible (BEN-COA)
+{{ nas_mount_point }}/evidencias {% for cidr in nas_nfs_allowed_cidrs %}{{ cidr }}(rw,sync,no_subtree_check) {% endfor %}
+
+{{ nas_mount_point }}/ti {% for cidr in nas_nfs_allowed_cidrs %}{{ cidr }}(rw,sync,no_subtree_check) {% endfor %}

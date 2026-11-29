@@ -1,0 +1,8 @@
+[Unit]
+Description=Sincronizacion y verificacion de respaldos de trazabilidad RAIZ
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nas_sync_respaldos.sh

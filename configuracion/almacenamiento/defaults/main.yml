@@ -1,0 +1,93 @@
+---
+nas_hostname: "ben-coa-nas01"
+nas_domain: "int.litoralcafe.mx"
+nas_workgroup: "LITORAL"
+
+# Arreglo RAID 5 por software sobre discos virtuales
+nas_raid_device: "/dev/md0"
+nas_raid_level: 5
+nas_raid_disks:
+  - "/dev/vdb"
+  - "/dev/vdc"
+  - "/dev/vdd"
+nas_mount_point: "/srv/nas"
+nas_fs_label: "nas_raiz"
+
+# Grupos oficiales (Ficha Maestra sección 6.5)
+nas_groups:
+  - "ti"
+  - "calidad-exportacion"
+  - "planta-coatepec"
+  - "planta-huatusco"
+  - "planta-cordoba"
+  - "respaldos"
+
+# Usuarios del caso y membresías
+nas_users:
+  - name: "rsolis"
+    group: "ti"
+    extra_groups: ["respaldos"]
+  - name: "imendoza"
+    group: "planta-coatepec"
+    extra_groups: []
+  - name: "preyes"
+    group: "planta-huatusco"
+    extra_groups: []
+  - name: "turibe"
+    group: "planta-cordoba"
+    extra_groups: []
+  - name: "qexport"
+    group: "calidad-exportacion"
+    extra_groups: []
+  - name: "svc-respaldos"
+    group: "respaldos"
+    extra_groups: ["ti"]
+
+# Carpetas de evidencias (escritura para cada planta, solo lectura para calidad-exportacion)
+nas_plant_dirs:
+  - path: "/srv/nas/evidencias/coatepec"
+    group: "planta-coatepec"
+  - path: "/srv/nas/evidencias/huatusco"
+    group: "planta-huatusco"
+  - path: "/srv/nas/evidencias/cordoba"
+    group: "planta-cordoba"
+
+# Cuotas XFS por grupo (en KiB: 1048576 = 1 GiB, 2097152 = 2 GiB)
+nas_group_quotas:
+  - group: "ti"
+    bsoft_kb: 2097152
+    bhard_kb: 2621440
+  - group: "planta-coatepec"
+    bsoft_kb: 1048576
+    bhard_kb: 1572864
+  - group: "planta-huatusco"
+    bsoft_kb: 1048576
+    bhard_kb: 1572864
+  - group: "planta-cordoba"
+    bsoft_kb: 1048576
+    bhard_kb: 1572864
+  - group: "respaldos"
+    bsoft_kb: 2097152
+    bhard_kb: 2621440
+
+# Redes permitidas para NFSv4 (laboratorio RAÍZ + red libvirt local de prueba)
+nas_nfs_allowed_cidrs:
+  - "10.10.0.0/16"
+  - "192.168.122.0/24"
+
+# Respaldos de trazabilidad (sobreescribibles desde .secrets/coatepec.yml)
+nas_backup_dir: "/srv/nas/respaldos/trazabilidad"
+nas_backup_retention_days: 14
+nas_backup_schedule: "*-*-* 03:00:00"
+nas_remote_backup_enabled: false
+nas_remote_backup_host: "10.10.240.1"
+nas_remote_backup_user: "raizadmin"
+nas_remote_backup_path: "/var/backups/raiz-trazabilidad/"
+nas_remote_ssh_key_src: ""
+nas_azure_sync_enabled: false
+nas_azure_storage_account: ""
+nas_azure_sas_token: ""
+nas_azure_container: "respaldos-trazabilidad"
+
+# Contraseñas Samba (inyectadas desde .secrets/coatepec.yml, nunca en Git)
+nas_smb_passwords: {}
