@@ -1,0 +1,38 @@
+- name: PKI | CA interna
+  delegate_to: localhost
+  become: false
+  run_once: true
+  block:
+    - name: PKI | carpeta local de la CA
+      ansible.builtin.file:
+        path: "{{ pki_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: PKI | llave de la CA
+      community.crypto.openssl_privatekey:
+        path: "{{ pki_dir }}/ca.key"
+        type: ECC
+        curve: secp384r1
+        mode: "0600"
+
+    - name: PKI | CSR de la CA
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ pki_dir }}/ca.key"
+        common_name: "RAIZ CA interna {{ equipo }}"
+        organization_name: "{{ organizacion }}"
+        basic_constraints: ["CA:TRUE", "pathlen:0"]
+        basic_constraints_critical: true
+        key_usage: [keyCertSign, cRLSign]
+        key_usage_critical: true
+      register: pki_ca_csr
+      changed_when: false
+
+    - name: PKI | certificado de la CA
+      community.crypto.x509_certificate:
+        path: "{{ pki_dir }}/ca.crt"
+        csr_content: "{{ pki_ca_csr.csr }}"
+        privatekey_path: "{{ pki_dir }}/ca.key"
+        provider: selfsigned
+        selfsigned_not_after: "+{{ pki_dias_ca }}d"
+        mode: "0644"

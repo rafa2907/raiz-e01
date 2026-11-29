@@ -111,3 +111,5 @@ destroy: nube-destroy ## Punto de entrada único: destruye la infraestructura en
 
 audit-secrets: ## Verifica que no existan secretos en Git ni en su historial
 	@bash pruebas/auditar_secretos.sh
+
+include aprovisionamiento/lab/Makefile.xalapa

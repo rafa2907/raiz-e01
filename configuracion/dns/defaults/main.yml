@@ -1,0 +1,12 @@
+dns_reenviadores: [1.1.1.1, 9.9.9.9]
+dns_validacion_dnssec: "auto"
+dns_ns: "hq-xal-ns01.{{ dominio_interno }}"
+# Horizonte dividido: nombres públicos que dentro de la red apuntan a la IP interna.
+dns_internos_de_publicos:
+  - {nombre: "sso.{{ dominio_publico }}", ip: "{{ ip_idp }}"}
+  - {nombre: "mail.{{ dominio_publico }}", ip: "{{ nodos['ben-coa-mail01'].ip }}"}
+# Zonas delegadas a otro servidor (Active Directory de Córdoba).
+dns_reenvio_condicional:
+  - {zona: "ad.{{ dominio_publico }}", destinos: ["{{ nodos['ben-cor-dc01'].ip }}"]}
+# Una zona inversa por subred /24.
+dns_inversas: "{{ nodos.values() | map(attribute='ip') | map('regex_replace', '^(\\d+)\\.(\\d+)\\.(\\d+)\\.\\d+$', '\\3.\\2.\\1') | unique | sort }}"

@@ -1,0 +1,13 @@
+; Administrado por Ansible (rol dns)
+{% set o = item.split('.') %}
+{% set prefijo = o[2] ~ '.' ~ o[1] ~ '.' ~ o[0] ~ '.' %}
+{% set cuerpo %}
+{% for nombre, n in nodos | dictsort if n.ip.startswith(prefijo) %}
+{% set p = n.ip.split('.') %}
+{{ p[3] }} IN PTR {{ nombre }}.{{ dominio_interno }}.
+{% endfor %}
+{% endset %}
+{% include '_soa.j2' %}
+
+
+{{ cuerpo }}

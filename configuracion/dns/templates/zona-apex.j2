@@ -1,0 +1,8 @@
+; Administrado por Ansible (rol dns): vista interna de {{ item.nombre }}
+{% set cuerpo %}
+@ IN A {{ item.ip }}
+{% endset %}
+{% include '_soa.j2' %}
+
+
+{{ cuerpo }}

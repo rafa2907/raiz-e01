@@ -1,0 +1,71 @@
+# DNS interno autoritativo y recursivo (BIND9), nativo en la VM: no depende del motor de contenedores.
+- name: DNS | instalar BIND9
+  ansible.builtin.apt:
+    name: [bind9, bind9-utils, dnsutils]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: DNS | opciones (recursión solo para redes internas)
+  ansible.builtin.template:
+    src: named.conf.options.j2
+    dest: /etc/bind/named.conf.options
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkconf %s
+  notify: Recargar BIND
+
+- name: DNS | zona directa {{ dominio_interno }}
+  ansible.builtin.template:
+    src: zona-directa.j2
+    dest: "/etc/bind/db.{{ dominio_interno }}"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: "named-checkzone {{ dominio_interno }} %s"
+  notify: Recargar BIND
+
+- name: DNS | zonas inversas
+  ansible.builtin.template:
+    src: zona-inversa.j2
+    dest: "/etc/bind/db.{{ item }}.in-addr.arpa"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: "named-checkzone {{ item }}.in-addr.arpa %s"
+  loop: "{{ dns_inversas }}"
+  notify: Recargar BIND
+
+- name: DNS | zonas de horizonte dividido
+  ansible.builtin.template:
+    src: zona-apex.j2
+    dest: "/etc/bind/db.{{ item.nombre }}"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: "named-checkzone {{ item.nombre }} %s"
+  loop: "{{ dns_internos_de_publicos }}"
+  notify: Recargar BIND
+
+- name: DNS | declaración de zonas
+  ansible.builtin.template:
+    src: named.conf.local.j2
+    dest: /etc/bind/named.conf.local
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: Recargar BIND
+
+- name: DNS | validar la configuración completa
+  ansible.builtin.command: named-checkconf -z
+  changed_when: false
+
+- name: DNS | servicio activo
+  ansible.builtin.service:
+    name: named
+    state: started
+    enabled: true
+  when: gestionar_servicios
+
+- name: DNS | aplicar cambios ahora
+  ansible.builtin.meta: flush_handlers

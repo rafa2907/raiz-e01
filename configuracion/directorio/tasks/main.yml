@@ -1,0 +1,289 @@
+# OpenLDAP nativo en hq-xal-idp01 (alias hq-xal-ldap01). Orden: paquete -> TLS -> cn=config -> datos.
+- name: LDAP | comprobar grupos sin miembros (groupOfNames exige al menos uno)
+  ansible.builtin.assert:
+    that: "lookup('ansible.builtin.template', 'miembros.j2', template_vars={'grupo': item}) | from_json | length > 0"
+    fail_msg: "El grupo {{ item }} quedaría vacío: asigna al menos una persona activa en directorio.yml"
+    quiet: true
+  loop: "{{ directorio_grupos.keys() | list }}"
+
+- name: LDAP | utilidades de debconf (requeridas para preguntas tipo password)
+  ansible.builtin.apt:
+    name: debconf-utils
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: LDAP | respuestas de instalación (debconf)
+  ansible.builtin.debconf:
+    name: slapd
+    question: "{{ item.q }}"
+    vtype: "{{ item.t }}"
+    value: "{{ item.v }}"
+  loop:
+    - {q: slapd/domain, t: string, v: "{{ dominio_publico }}"}
+    - {q: shared/organization, t: string, v: "{{ organizacion }}"}
+    - {q: slapd/password1, t: password, v: "{{ vault_ldap_admin_clave }}"}
+    - {q: slapd/password2, t: password, v: "{{ vault_ldap_admin_clave }}"}
+    - {q: slapd/no_configuration, t: boolean, v: "false"}
+  no_log: true
+  changed_when: false
+
+- name: LDAP | instalar slapd y utilidades
+  ansible.builtin.apt:
+    name: [slapd, ldap-utils, python3-ldap, ssl-cert]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: LDAP | leer el sufijo realmente configurado
+  ansible.builtin.command: ldapsearch -Q -LLL -Y EXTERNAL -H ldapi:/// -b cn=config "(olcDatabase=mdb)" olcSuffix
+  register: ldap_sufijo
+  changed_when: false
+
+- name: LDAP | el sufijo debe ser {{ ldap_base }}
+  ansible.builtin.assert:
+    that: "('olcSuffix: ' ~ ldap_base) in ldap_sufijo.stdout"
+    fail_msg: >-
+      slapd ya estaba instalado con otro sufijo. Diagnóstico: revisa la salida anterior.
+      Solución: reconstruye la VM desde la imagen base (no se corrige a mano).
+
+# ---------- TLS ----------
+- name: LDAP | emitir certificado con la CA interna
+  ansible.builtin.include_role:
+    name: pki
+    tasks_from: emitir
+  vars:
+    pki_nombre: ldap
+    pki_sans: ["DNS:{{ fqdn_ldap }}", "DNS:{{ inventory_hostname }}.{{ dominio_interno }}", "IP:{{ ip_idp }}"]
+
+- name: LDAP | slapd puede leer llaves de /etc/ssl/private
+  ansible.builtin.user:
+    name: openldap
+    groups: ssl-cert
+    append: true
+  notify: Reiniciar slapd
+
+- name: LDAP | instalar certificado
+  ansible.builtin.copy:
+    src: "{{ pki_dir }}/ldap.crt"
+    dest: /etc/ssl/certs/raiz-ldap.pem
+    mode: "0644"
+  notify: Reiniciar slapd
+
+- name: LDAP | instalar llave privada
+  ansible.builtin.copy:
+    src: "{{ pki_dir }}/ldap.key"
+    dest: /etc/ssl/private/raiz-ldap.key
+    owner: root
+    group: ssl-cert
+    mode: "0640"
+  notify: Reiniciar slapd
+
+- name: LDAP | escuchar en ldap, ldaps y ldapi
+  ansible.builtin.lineinfile:
+    path: /etc/default/slapd
+    regexp: '^SLAPD_SERVICES='
+    line: 'SLAPD_SERVICES="ldap:/// ldaps:/// ldapi:///"'
+  notify: Reiniciar slapd
+
+- name: LDAP | aplicar reinicio antes de configurar
+  ansible.builtin.meta: flush_handlers
+
+# ---------- cn=config (como root por ldapi/EXTERNAL) ----------
+- name: LDAP | configuración del servidor
+  module_defaults:
+    community.general.ldap_attrs: &ext {server_uri: "ldapi:///", sasl_class: external}
+    community.general.ldap_entry: *ext
+  block:
+    - name: LDAP | TLS y nivel mínimo de seguridad para binds simples
+      community.general.ldap_attrs:
+        dn: cn=config
+        attributes:
+          olcTLSCACertificateFile: /usr/local/share/ca-certificates/raiz-ca.crt
+          olcTLSCertificateFile: /etc/ssl/certs/raiz-ldap.pem
+          olcTLSCertificateKeyFile: /etc/ssl/private/raiz-ldap.key
+          olcTLSProtocolMin: "3.3"
+          olcLocalSSF: "128"
+          olcSecurity: simple_bind=128
+          olcDisallows: bind_anon
+        state: exact
+
+    - name: LDAP | módulos memberof y ppolicy
+      community.general.ldap_attrs:
+        dn: cn=module{0},cn=config
+        attributes:
+          olcModuleLoad: [memberof, ppolicy]
+        state: present
+
+    - name: LDAP | overlay memberOf (grupos visibles desde la persona)
+      community.general.ldap_entry:
+        dn: "olcOverlay=memberof,olcDatabase={1}mdb,cn=config"
+        objectClass: [olcOverlayConfig, olcMemberOf]
+        attributes:
+          olcMemberOfRefInt: "TRUE"
+          olcMemberOfGroupOC: groupOfNames
+          olcMemberOfMemberAD: member
+          olcMemberOfMemberOfAD: memberOf
+
+    - name: LDAP | overlay de política de contraseñas
+      community.general.ldap_entry:
+        dn: "olcOverlay=ppolicy,olcDatabase={1}mdb,cn=config"
+        objectClass: [olcOverlayConfig, olcPPolicyConfig]
+        attributes:
+          olcPPolicyDefault: "{{ ldap_politica_dn }}"
+          olcPPolicyHashCleartext: "TRUE"
+          olcPPolicyUseLockout: "FALSE"
+
+    - name: LDAP | índices
+      community.general.ldap_attrs:
+        dn: "olcDatabase={1}mdb,cn=config"
+        attributes:
+          olcDbIndex: ["mail eq", "memberOf eq", "entryUUID eq"]
+        state: present
+
+    # Mínimo privilegio: cada quien lee su entrada; solo las cuentas de servicio leen el árbol.
+    - name: LDAP | listas de control de acceso
+      community.general.ldap_attrs:
+        dn: "olcDatabase={1}mdb,cn=config"
+        attributes:
+          olcAccess:
+            - >-
+              to dn.subtree="ou=servicios,{{ ldap_base }}" attrs=userPassword
+              by anonymous auth
+              by * none
+            - >-
+              to attrs=userPassword
+              by self write
+              by anonymous auth
+              by * none
+            - >-
+              to dn.subtree="ou=servicios,{{ ldap_base }}"
+              by self read
+              by anonymous auth
+              by * none
+            - >-
+              to *
+              by self read
+              by dn.children="ou=servicios,{{ ldap_base }}" read
+              by anonymous auth
+              by * none
+        ordered: true
+        state: exact
+
+# ---------- datos (como rootdn por ldapi) ----------
+- name: LDAP | árbol, cuentas y grupos
+  module_defaults:
+    community.general.ldap_attrs: &adm
+      server_uri: "ldapi:///"
+      bind_dn: "{{ ldap_admin_dn }}"
+      bind_pw: "{{ vault_ldap_admin_clave }}"
+    community.general.ldap_entry: *adm
+  block:
+    - name: LDAP | unidades organizacionales de primer nivel
+      community.general.ldap_entry:
+        dn: "ou={{ item }},{{ ldap_base }}"
+        objectClass: organizationalUnit
+      loop: [personas, grupos, servicios, politicas]
+
+    - name: LDAP | unidades organizacionales por sede
+      community.general.ldap_entry:
+        dn: "ou={{ item }},ou=personas,{{ ldap_base }}"
+        objectClass: organizationalUnit
+      loop: "{{ directorio_ous_sede }}"
+
+    - name: LDAP | política de contraseñas por omisión
+      community.general.ldap_entry:
+        dn: "{{ ldap_politica_dn }}"
+        objectClass: [organizationalRole, pwdPolicy]
+        attributes:
+          pwdAttribute: userPassword
+
+    - name: LDAP | parámetros de la política
+      community.general.ldap_attrs:
+        dn: "{{ ldap_politica_dn }}"
+        attributes:
+          pwdMinLength: "{{ ldap_pwd_min }}"
+          pwdInHistory: "{{ ldap_pwd_historial }}"
+          pwdMaxFailure: "{{ ldap_pwd_intentos }}"
+          pwdLockout: "TRUE"
+          pwdLockoutDuration: "{{ ldap_pwd_bloqueo_seg }}"
+          pwdFailureCountInterval: "{{ ldap_pwd_bloqueo_seg }}"
+          pwdMaxAge: "{{ ldap_pwd_vigencia_seg }}"
+          pwdCheckQuality: "1"
+        state: exact
+
+    - name: LDAP | cuentas técnicas de solo lectura
+      community.general.ldap_entry:
+        dn: "uid=svc-{{ item }},ou=servicios,{{ ldap_base }}"
+        objectClass: [account, simpleSecurityObject]
+        attributes:
+          description: "Cuenta de bind de {{ item }}"
+          userPassword: "{{ vault_ldap_svc[item] }}"
+      loop: "{{ directorio_servicios }}"
+      no_log: true
+
+    - name: LDAP | personas (la contraseña inicial solo se fija al crear)
+      community.general.ldap_entry:
+        dn: "uid={{ item.uid }},ou={{ item.ou }},ou=personas,{{ ldap_base }}"
+        objectClass: [inetOrgPerson, posixAccount]
+        attributes:
+          cn: "{{ item.nombre }} {{ item.apellido }}"
+          sn: "{{ item.apellido }}"
+          givenName: "{{ item.nombre }}"
+          mail: "{{ item.uid }}@{{ dominio_publico }}"
+          uidNumber: "{{ item.uidn }}"
+          gidNumber: "{{ ldap_gid_personal }}"
+          homeDirectory: "/home/{{ item.uid }}"
+          loginShell: /usr/sbin/nologin
+          userPassword: "{{ vault_usuarios_clave_inicial }}"
+      loop: "{{ directorio_personas }}"
+      loop_control: {label: "{{ item.uid }}"}
+      no_log: true
+
+    - name: LDAP | datos modificables de cada persona
+      community.general.ldap_attrs:
+        dn: "uid={{ item.uid }},ou={{ item.ou }},ou=personas,{{ ldap_base }}"
+        attributes:
+          cn: "{{ item.nombre }} {{ item.apellido }}"
+          sn: "{{ item.apellido }}"
+          givenName: "{{ item.nombre }}"
+          mail: "{{ item.uid }}@{{ dominio_publico }}"
+        state: exact
+      loop: "{{ directorio_personas }}"
+      loop_control: {label: "{{ item.uid }}"}
+
+    # Ciclo de vida: baja => bloqueo administrativo; temporal => fecha límite de autenticación.
+    - name: LDAP | bloqueo de cuentas dadas de baja
+      community.general.ldap_attrs:
+        dn: "uid={{ item.uid }},ou={{ item.ou }},ou=personas,{{ ldap_base }}"
+        attributes:
+          pwdAccountLockedTime: "{{ ['000001010000Z'] if item.estado | default('activo') == 'baja' else [] }}"
+        state: exact
+      loop: "{{ directorio_personas }}"
+      loop_control: {label: "{{ item.uid }} ({{ item.estado | default('activo') }})"}
+
+    - name: LDAP | expiración de cuentas temporales
+      community.general.ldap_attrs:
+        dn: "uid={{ item.uid }},ou={{ item.ou }},ou=personas,{{ ldap_base }}"
+        attributes:
+          pwdEndTime: "{{ [item.expira | replace('-', '') ~ '235959Z'] if item.expira is defined else [] }}"
+        state: exact
+      loop: "{{ directorio_personas }}"
+      loop_control: {label: "{{ item.uid }} ({{ item.expira | default('sin expiración') }})"}
+
+    - name: LDAP | grupos (se crean con sus miembros activos)
+      community.general.ldap_entry:
+        dn: "cn={{ item.key }},ou=grupos,{{ ldap_base }}"
+        objectClass: groupOfNames
+        attributes:
+          description: "{{ item.value }}"
+          member: "{{ lookup('ansible.builtin.template', 'miembros.j2', template_vars={'grupo': item.key}) | from_json }}"
+      loop: "{{ directorio_grupos | dict2items }}"
+      loop_control: {label: "{{ item.key }}"}
+
+    - name: LDAP | membresía exacta (quitar a alguien del YAML lo saca del grupo)
+      community.general.ldap_attrs:
+        dn: "cn={{ item.key }},ou=grupos,{{ ldap_base }}"
+        attributes:
+          member: "{{ lookup('ansible.builtin.template', 'miembros.j2', template_vars={'grupo': item.key}) | from_json }}"
+        state: exact
+      loop: "{{ directorio_grupos | dict2items }}"
+      loop_control: {label: "{{ item.key }}"}

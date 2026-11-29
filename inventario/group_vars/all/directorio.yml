@@ -1,0 +1,37 @@
+# Directorio como datos. Alta, cambio y baja de personas se hacen AQUÍ y con `make xalapa`.
+# estado: activo | baja   (baja = cuenta bloqueada y fuera de todos los grupos; no se borra)
+# expira: AAAA-MM-DD      (solo temporales; después de esa fecha ya no autentica)
+directorio_ous_sede: [xalapa, coatepec, huatusco, cordoba, itinerantes, temporales]
+
+directorio_personas:
+  - {uid: rsolis,    nombre: Renata,  apellido: Solís,   ou: xalapa,      uidn: 10001, grupos: [ti, planta-xalapa]}
+  - {uid: imendoza,  nombre: Iván,    apellido: Mendoza, ou: coatepec,    uidn: 10002, grupos: [planta-coatepec]}
+  - {uid: preyes,    nombre: Paola,   apellido: Reyes,   ou: huatusco,    uidn: 10003, grupos: [planta-huatusco]}
+  - {uid: turibe,    nombre: Tomás,   apellido: Uribe,   ou: cordoba,     uidn: 10004, grupos: [planta-cordoba, calidad-exportacion]}
+  # Altas propias del equipo (registrar en la ficha): prueba de SSO, itinerante y temporal.
+  - {uid: uprueba,   nombre: Usuario, apellido: Prueba,  ou: xalapa,      uidn: 10005, grupos: [calidad-exportacion]}
+  - {uid: aprueba,  nombre: Admin,   apellido: Prueba,  ou: xalapa,      uidn: 10008, grupos: [], estado: baja}
+  - {uid: mprueba,  nombre: MFA,     apellido: Prueba,  ou: xalapa,      uidn: 10011, grupos: [ti, planta-xalapa]}
+  - {uid: lcampos,   nombre: Laura,   apellido: Campos,  ou: itinerantes, uidn: 10006, grupos: [calidad-exportacion]}
+  - {uid: tmp-jlopez, nombre: Jorge,  apellido: López,   ou: temporales,  uidn: 10007, grupos: [planta-coatepec], expira: "2027-02-28"}
+  # Identidades de aceptación conservadas para auditar el ciclo de vida.
+  - {uid: cprueba, nombre: Ciclo Actualizado, apellido: Prueba, ou: xalapa, uidn: 10009, grupos: [planta-xalapa], estado: baja}
+  - {uid: tmp-verifica, nombre: Temporal, apellido: Prueba, ou: temporales, uidn: 10010, grupos: [], expira: "2020-02-29"}
+
+directorio_grupos:
+  ti: "Dirección de TI: cuentas administrativas (MFA obligatorio)"
+  calidad-exportacion: "Calidad y Exportación: solo lectura de evidencias de las tres plantas"
+  planta-xalapa: "Personal de HQ-XAL"
+  planta-coatepec: "Personal de BEN-COA"
+  planta-huatusco: "Personal de BEN-HUA"
+  planta-cordoba: "Personal de BEN-COR"
+
+# Cuentas técnicas de solo lectura (bind) en ou=servicios, una por aplicación.
+directorio_servicios: [keycloak, correo, nas, monitoreo, portal]
+
+# Clientes OIDC del realm. Cada responsable ajusta su URL; el secreto vive en Vault.
+oidc_clientes:
+  portal-trazabilidad: {url: "https://trazabilidad.{{ dominio_publico }}"}
+  tienda:              {url: "https://tienda.{{ dominio_publico }}"}
+  monitoreo:           {url: "https://hq-xal-mon01.{{ dominio_interno }}"}
+  webmail:             {url: "https://mail.{{ dominio_publico }}"}

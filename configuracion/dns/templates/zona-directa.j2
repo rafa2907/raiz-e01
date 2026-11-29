@@ -1,0 +1,13 @@
+; Administrado por Ansible (rol dns). Fuente: inventario/group_vars/all/principal.yml
+{% set cuerpo %}
+{% for nombre, n in nodos | dictsort %}
+{{ nombre }} IN A {{ n.ip }}
+{% for a in n.alias | default([]) %}
+{{ a }} IN A {{ n.ip }}
+{% endfor %}
+{% endfor %}
+{% endset %}
+{% include '_soa.j2' %}
+
+
+{{ cuerpo }}
