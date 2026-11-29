@@ -61,3 +61,6 @@ inicial común para los datos de demostración. Ante una baja, retirar grupos,
 bloquear el bind, cerrar sesiones del IdP y verificar rechazo desde la aplicación.
 Los respaldos de LDAP y PostgreSQL contienen material sensible. Coordinar con B
 el destino cifrado y con TI una restauración aislada con verificación de OTP.
+
+
+Los servicios consumen la configuración derivada del Vault en el invitado. El directorio de ejecución de Keycloak y PostgreSQL tiene modo 0700 para root. Esto impide que una cuenta local con el mismo UID numérico que el contenedor lea el realm de arranque o la llave TLS a través del sistema de archivos del invitado. Los archivos de ejecución siguen necesitando protección de disco.

@@ -6,14 +6,22 @@
     line: "{{ ip_idp }} {{ item }}"
   loop: ["{{ fqdn_sso }}", "{{ fqdn_ldap }}"]
 
-- name: IdP | carpetas de despliegue
+- name: IdP | limitar en el invitado el acceso a los archivos de ejecución
+  ansible.builtin.file:
+    path: "{{ idp_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: IdP | puntos de montaje del contenedor
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
     owner: root
     group: root
-    mode: "0755"   # el usuario del contenedor debe poder listar; cada archivo sensible lleva su propio modo
-  loop: ["{{ idp_dir }}", "{{ idp_dir }}/tls", "{{ idp_dir }}/realm"]
+    mode: "0755"
+  loop: ["{{ idp_dir }}/tls", "{{ idp_dir }}/realm"]
 
 - name: IdP | emitir certificado del SSO con la CA interna
   ansible.builtin.include_role:

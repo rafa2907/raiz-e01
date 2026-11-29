@@ -155,3 +155,9 @@ B debe suministrar VM/IP final y DN de las aplicaciones, confirmar webmail y cal
 Consulte `logs/recuperacion-ensayo.txt`, `logs/recuperacion-restaurar-pg.txt`, `logs/cuentas-servicio-final.txt` y el [índice publicado](evidencias/xalapa/README.md). Siguiente acción conjunta: probar B, C y D contra el laboratorio encaminado y grabar la defensa con la secuencia del guion. La publicación del trabajo se verifica en la rama `feat/xalapa-identidad` del remoto autorizado.
 
 El IdP principal volvió a iniciar con el FQDN, la huella SSH y la IP interna esperados. La validación posterior al reinicio devolvió `ok=12 changed=0 unreachable=0 failed=0`.
+
+### Permisos de ejecución
+
+Se detectó que el UID 1000 de la cuenta local heredada coincidía con el UID que lee archivos en el contenedor Keycloak. El rol establece el directorio de ejecución de la VM con modo 0700 y propietario root. Se confirmó la denegación de lectura de la llave TLS y del archivo de importación como `pam` en el IdP, además de la continuidad de los servicios. En la copia de recuperación se aplicó el mismo permiso y se comprobó la denegación de lectura. Los archivos de ejecución siguen en discos privados del laboratorio, fuera de Git.
+
+El auxiliar `preparar-base.sh` agrega la llave pública sin sobrescribir otras autorizadas y conserva la configuración SSH existente. La identidad de máquina se asigna en el clon. El auxiliar pasó revisión de sintaxis. La base registrada ya estaba preparada.

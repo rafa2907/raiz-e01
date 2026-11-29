@@ -1,17 +1,36 @@
 #!/usr/bin/env bash
-# DÓNDE: dentro de la VM base Debian 13 ("original"), como root, UNA sola vez.
-# QUÉ: la deja lista para clonarse y administrarse con Ansible (SSH con llave, sudo sin contraseña).
-# USO: bash preparar-base.sh "ssh-ed25519 AAAA... usuario@equipo"
+# Ejecutar dentro de una copia nueva de Debian 13 cuando falte la cuenta de control.
+# Uso: sudo -n bash preparar-base.sh "$(cat ~/.ssh/id_ed25519.pub)"
 set -euo pipefail
-[ "$(id -u)" = 0 ] || { echo "Ejecuta como root"; exit 1; }
-[ -n "${1:-}" ] || { echo "Falta la llave pública como argumento"; exit 1; }
+[[ $(id -u) == 0 ]] || { echo 'Ejecuta como root dentro de la copia de trabajo.' >&2; exit 1; }
+llave=${1:?Indica la llave pública del control.}
+[[ "$llave" != *$'\n'* ]] || { echo 'Indica una sola llave pública.' >&2; exit 1; }
+printf '%s\n' "$llave" | ssh-keygen -lf - >/dev/null
+
+export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y openssh-server python3 sudo
 id ansible >/dev/null 2>&1 || useradd -m -s /bin/bash ansible
-install -d -m 700 -o ansible -g ansible /home/ansible/.ssh
-printf '%s\n' "$1" > /home/ansible/.ssh/authorized_keys
-chown ansible:ansible /home/ansible/.ssh/authorized_keys; chmod 600 /home/ansible/.ssh/authorized_keys
-printf 'ansible ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/ansible; chmod 440 /etc/sudoers.d/ansible
-sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-: > /etc/machine-id   # cada clon genera el suyo al arrancar
-echo "Lista. Apaga la VM (poweroff) antes de clonar."
+
+casa=$(getent passwd ansible | cut -d: -f6)
+grupo=$(id -gn ansible)
+install -d -m 700 -o ansible -g "$grupo" "$casa/.ssh"
+autorizadas="$casa/.ssh/authorized_keys"
+touch "$autorizadas"
+chown "ansible:$grupo" "$autorizadas"
+chmod 600 "$autorizadas"
+if ! grep -Fxq -- "$llave" "$autorizadas"; then
+    printf '%s\n' "$llave" >>"$autorizadas"
+fi
+
+regla=/etc/sudoers.d/raiz-ansible
+if [[ ! -e "$regla" ]]; then
+    temporal=$(mktemp)
+    trap 'unlink "$temporal"' EXIT
+    printf 'ansible ALL=(ALL) NOPASSWD:ALL\n' >"$temporal"
+    visudo -cf "$temporal" >/dev/null
+    install -m 440 "$temporal" "$regla"
+fi
+runuser -u ansible -- sudo -n true
+systemctl enable --now ssh
+echo 'Verifica SSH por llave desde el control y apaga la base antes de clonar.'
