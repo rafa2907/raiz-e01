@@ -13,31 +13,45 @@ nas_raid_disks:
 nas_mount_point: "/srv/nas"
 nas_fs_label: "nas_raiz"
 
-# Grupos oficiales (Ficha Maestra sección 6.5)
+# Grupos alineados a inventario/group_vars/all/directorio.yml (HQ-XAL)
 nas_groups:
   - "ti"
   - "calidad-exportacion"
+  - "planta-xalapa"
   - "planta-coatepec"
   - "planta-huatusco"
   - "planta-cordoba"
   - "respaldos"
 
-# Usuarios del caso y membresías
+# Usuarios y UIDs alineados 1:1 con OpenLDAP de Xalapa
 nas_users:
   - name: "rsolis"
+    uid: 10001
     group: "ti"
-    extra_groups: ["respaldos"]
+    extra_groups: ["planta-xalapa", "respaldos"]
   - name: "imendoza"
+    uid: 10002
     group: "planta-coatepec"
     extra_groups: []
   - name: "preyes"
+    uid: 10003
     group: "planta-huatusco"
     extra_groups: []
   - name: "turibe"
+    uid: 10004
     group: "planta-cordoba"
-    extra_groups: []
-  - name: "qexport"
+    extra_groups: ["calidad-exportacion"]
+  - name: "uprueba"
+    uid: 10005
     group: "calidad-exportacion"
+    extra_groups: []
+  - name: "lcampos"
+    uid: 10006
+    group: "calidad-exportacion"
+    extra_groups: []
+  - name: "tmp-jlopez"
+    uid: 10007
+    group: "planta-coatepec"
     extra_groups: []
   - name: "svc-respaldos"
     group: "respaldos"
@@ -75,8 +89,15 @@ nas_nfs_allowed_cidrs:
   - "10.10.0.0/16"
   - "192.168.122.0/24"
 
-# Respaldos de trazabilidad (sobreescribibles desde .secrets/coatepec.yml)
+# Integración LDAPS con HQ-XAL (habilitable al enlazar sedes)
+nas_ldap_enabled: false
+nas_ldap_uri: "ldaps://hq-xal-ldap01.int.litoralcafe.mx"
+nas_ldap_base_dn: "dc=litoralcafe,dc=mx"
+nas_ldap_bind_dn: "uid=svc-nas,ou=servicios,dc=litoralcafe,dc=mx"
+
+# Respaldos (trazabilidad NUBE + respaldos cifrados de identidad HQ-XAL)
 nas_backup_dir: "/srv/nas/respaldos/trazabilidad"
+nas_identidad_backup_dir: "/srv/nas/respaldos/identidad"
 nas_backup_retention_days: 14
 nas_backup_schedule: "*-*-* 03:00:00"
 nas_remote_backup_enabled: false

@@ -8,6 +8,7 @@
 - name: Crear cuentas de usuario para control de acceso al NAS
   ansible.builtin.user:
     name: "{{ item.name }}"
+    uid: "{{ item.uid | default(omit) }}"
     group: "{{ item.group }}"
     groups: "{{ item.extra_groups }}"
     append: true
@@ -28,6 +29,7 @@
     - { path: "{{ nas_mount_point }}/evidencias", owner: "root", group: "root", mode: "0755" }
     - { path: "{{ nas_mount_point }}/respaldos", owner: "root", group: "ti", mode: "0750" }
     - { path: "{{ nas_backup_dir }}", owner: "svc-respaldos", group: "ti", mode: "2770" }
+    - { path: "{{ nas_identidad_backup_dir }}", owner: "svc-respaldos", group: "ti", mode: "2770" }
 
 - name: Crear directorios de evidencias por planta
   ansible.builtin.file:
