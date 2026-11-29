@@ -1,0 +1,33 @@
+---
+- name: Configurar nombre de host del nodo de correo
+  ansible.builtin.hostname:
+    name: "{{ mail_hostname }}"
+  tags: [correo, base]
+
+- name: Asegurar resolución local del hostname en /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s+'
+    line: "127.0.1.1 {{ mail_hostname }}.{{ mail_internal_domain }} {{ mail_hostname }}"
+    state: present
+  tags: [correo, base]
+
+- name: Instalar paquetes de correo y generar certificado TLS
+  ansible.builtin.import_tasks: paquetes_tls.yml
+  tags: [correo, paquetes, tls]
+
+- name: Configurar grupos, usuarios y buzones Maildir
+  ansible.builtin.import_tasks: buzones.yml
+  tags: [correo, buzones]
+
+- name: Configurar Postfix y Dovecot (SMTP/STARTTLS, SASL e IMAP)
+  ansible.builtin.import_tasks: postfix_dovecot.yml
+  tags: [correo, postfix, dovecot]
+
+- name: Configurar OpenDKIM (selector raiz2026) y exportar registros DNS
+  ansible.builtin.import_tasks: opendkim.yml
+  tags: [correo, dkim, dns]
+
+- name: Validar servicios de correo
+  ansible.builtin.import_tasks: validacion.yml
+  tags: [correo, validacion]
