@@ -4,8 +4,14 @@
   ansible.builtin.import_playbook: nube.yml
   tags: [nube, portal]
 
-# Espacios preparados para Integrantes A, B y C:
+- name: Configurar almacenamiento NAS en BEN-COA (Integrante B)
+  ansible.builtin.import_playbook: almacenamiento.yml
+  tags: [almacenamiento, coatepec]
+
+- name: Configurar correo corporativo en BEN-COA (Integrante B)
+  ansible.builtin.import_playbook: correo.yml
+  tags: [correo, coatepec]
+
+# Espacios preparados para Integrantes A y C:
 # - import_playbook: directorio.yml   # tags: [directorio]
-# - import_playbook: correo.yml       # tags: [correo]
-# - import_playbook: almacenamiento.yml # tags: [almacenamiento]
 # - import_playbook: monitoreo.yml    # tags: [monitoreo]
