@@ -5,8 +5,6 @@
     - python3-psycopg2
     - zabbix-server-pgsql
     - zabbix-frontend-php
-    - zabbix-apache-conf
-    - zabbix-sql-scripts
     - zabbix-agent2
     state: present
     update_cache: true
@@ -29,6 +27,7 @@
     path: /etc/zabbix/zabbix_server.conf
     regexp: ^{{ item.key }}=
     line: '{{ item.key }}={{ item.value }}'
+    create: true
   loop:
   - key: DBHost
     value: localhost
@@ -44,6 +43,7 @@
     path: /etc/zabbix/zabbix_agent2.conf
     regexp: ^{{ item.key }}=
     line: '{{ item.key }}={{ item.value }}'
+    create: true
   loop:
   - key: Server
     value: '{{ zabbix_server_ip }}'
