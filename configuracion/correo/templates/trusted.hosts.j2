@@ -1,0 +1,8 @@
+127.0.0.1
+localhost
+{{ mail_public_fqdn }}
+{{ mail_hostname }}.{{ mail_internal_domain }}
+*.{{ mail_domain }}
+{% for net in mail_trusted_networks %}
+{{ net }}
+{% endfor %}

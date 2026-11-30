@@ -1,0 +1,46 @@
+---
+- name: Aplicar reinicios pendientes antes de validar servicios de correo
+  ansible.builtin.meta: flush_handlers
+
+- name: Instalar script de prueba extremo a extremo de envío, IMAP y firma DKIM
+  ansible.builtin.template:
+    src: mail_validar_e2e.sh.j2
+    dest: /usr/local/sbin/mail_validar_e2e.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Validar integridad de configuración de Postfix
+  ansible.builtin.command: postfix check
+  changed_when: false
+
+- name: Validar configuración activa de Dovecot 2.4
+  ansible.builtin.command: doveconf -n
+  changed_when: false
+
+- name: Verificar puertos SMTP (25/587), IMAP (143/993) y milter OpenDKIM (8891)
+  ansible.builtin.command: ss -tln
+  register: val_ports
+  changed_when: false
+  failed_when: >
+    ':25 ' not in val_ports.stdout or
+    ':587 ' not in val_ports.stdout or
+    ':143 ' not in val_ports.stdout or
+    ':993 ' not in val_ports.stdout or
+    ':8891 ' not in val_ports.stdout
+
+- name: Verificar registros SPF, DKIM y DMARC en archivo de exportación DNS
+  ansible.builtin.command: "cat {{ mail_dns_export_path }}"
+  register: val_dns_export
+  changed_when: false
+  failed_when: >
+    'v=spf1' not in val_dns_export.stdout or
+    'v=DMARC1' not in val_dns_export.stdout or
+    (mail_dkim_selector ~ '._domainkey') not in val_dns_export.stdout
+
+- name: Mostrar resumen de validación del servidor de correo
+  ansible.builtin.debug:
+    msg:
+      - "Postfix + Dovecot 2.4 + OpenDKIM activos (puertos 25, 587, 143, 993, 8891)"
+      - "Dominio: {{ mail_domain }} | Selector DKIM: {{ mail_dkim_selector }}"
+      - "Registros DNS exportados en: {{ mail_dns_export_path }}"

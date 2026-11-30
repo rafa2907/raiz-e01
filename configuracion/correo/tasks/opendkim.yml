@@ -1,0 +1,65 @@
+---
+- name: Crear directorio de llaves OpenDKIM para el dominio corporativo
+  ansible.builtin.file:
+    path: "/etc/opendkim/keys/{{ mail_domain }}"
+    state: directory
+    owner: opendkim
+    group: opendkim
+    mode: "0750"
+
+- name: Generar par de llaves DKIM 2048 bits con selector raiz2026 si no existe
+  ansible.builtin.command: >
+    opendkim-genkey -b 2048
+    -d {{ mail_domain }}
+    -D /etc/opendkim/keys/{{ mail_domain }}
+    -s {{ mail_dkim_selector }}
+  args:
+    creates: "/etc/opendkim/keys/{{ mail_domain }}/{{ mail_dkim_selector }}.private"
+  notify: Reiniciar opendkim
+
+- name: Asegurar permisos de llave privada DKIM
+  ansible.builtin.file:
+    path: "/etc/opendkim/keys/{{ mail_domain }}/{{ mail_dkim_selector }}.private"
+    owner: opendkim
+    group: opendkim
+    mode: "0600"
+
+- name: Asegurar permisos de registro público DKIM
+  ansible.builtin.file:
+    path: "/etc/opendkim/keys/{{ mail_domain }}/{{ mail_dkim_selector }}.txt"
+    owner: opendkim
+    group: opendkim
+    mode: "0644"
+
+- name: Desplegar configuración y tablas de OpenDKIM
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: opendkim
+    mode: "0640"
+  loop:
+    - { src: "opendkim.conf.j2", dest: "/etc/opendkim.conf" }
+    - { src: "key.table.j2", dest: "/etc/opendkim/key.table" }
+    - { src: "signing.table.j2", dest: "/etc/opendkim/signing.table" }
+    - { src: "trusted.hosts.j2", dest: "/etc/opendkim/trusted.hosts" }
+  notify: Reiniciar opendkim
+
+- name: Leer registro TXT público generado para DKIM
+  ansible.builtin.slurp:
+    src: "/etc/opendkim/keys/{{ mail_domain }}/{{ mail_dkim_selector }}.txt"
+  register: mail_dkim_txt_raw
+
+- name: Exportar bloque de registros DNS (A, MX, SPF, DKIM y DMARC) para BIND9
+  ansible.builtin.template:
+    src: dns_correo.zone.j2
+    dest: "{{ mail_dns_export_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Asegurar servicio OpenDKIM habilitado y activo
+  ansible.builtin.service:
+    name: opendkim
+    state: started
+    enabled: true

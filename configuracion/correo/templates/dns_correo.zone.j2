@@ -1,0 +1,10 @@
+; Registros DNS generados automaticamente por ben-coa-mail01 (Integrante B)
+; Listos para integracion en BIND9 (Integrante A - HQ-XAL)
+
+@       IN MX 10 {{ mail_public_fqdn }}.
+mail    IN A     {{ mail_server_ip }}
+@       IN TXT   "v=spf1 mx a ip4:{{ mail_server_ip }} -all"
+_dmarc  IN TXT   "v=DMARC1; p={{ mail_dmarc_policy }}; adkim=r; aspf=r; rua={{ mail_dmarc_rua }}"
+
+; Registro DKIM (selector {{ mail_dkim_selector }})
+{{ mail_dkim_txt_raw.content | b64decode | trim }}

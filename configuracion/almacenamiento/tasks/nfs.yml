@@ -1,0 +1,21 @@
+---
+- name: Instalar servidor NFSv4
+  ansible.builtin.apt:
+    name:
+      - nfs-kernel-server
+    state: present
+
+- name: Desplegar /etc/exports para clientes Linux del laboratorio
+  ansible.builtin.template:
+    src: exports.j2
+    dest: /etc/exports
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar exports NFS
+
+- name: Habilitar e iniciar nfs-kernel-server
+  ansible.builtin.service:
+    name: nfs-kernel-server
+    state: started
+    enabled: true

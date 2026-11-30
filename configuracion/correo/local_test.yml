@@ -1,0 +1,8 @@
+---
+- name: Probar rol de correo en ben-coa-mail01 (BEN-COA)
+  hosts: correo
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../.secrets/coatepec.yml"
+  roles:
+    - role: correo

@@ -1,0 +1,25 @@
+# Configuracion OpenDKIM administrada por Ansible (Integrante B - BEN-COA)
+Syslog                  yes
+SyslogSuccess           yes
+LogWhy                  yes
+UMask                   007
+
+Domain                  {{ mail_domain }}
+Selector                {{ mail_dkim_selector }}
+Mode                    sv
+Canonicalization        relaxed/simple
+SubDomains              no
+AutoRestart             yes
+AutoRestartRate         10/1M
+Background              yes
+DNSTimeout              5
+SignatureAlgorithm      rsa-sha256
+
+KeyTable                refile:/etc/opendkim/key.table
+SigningTable            refile:/etc/opendkim/signing.table
+ExternalIgnoreList      /etc/opendkim/trusted.hosts
+InternalHosts           /etc/opendkim/trusted.hosts
+
+Socket                  {{ mail_dkim_opendkim_socket }}
+PidFile                 /run/opendkim/opendkim.pid
+UserID                  opendkim

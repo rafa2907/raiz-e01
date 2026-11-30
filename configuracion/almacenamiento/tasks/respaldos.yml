@@ -1,0 +1,58 @@
+---
+- name: Asegurar servicio PostgreSQL activo para validación de restauraciones
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Crear directorio de configuración privada de respaldos
+  ansible.builtin.file:
+    path: /etc/raiz
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Desplegar archivo de variables de respaldo (sin secretos en repo)
+  ansible.builtin.template:
+    src: nas-backup.env.j2
+    dest: /etc/raiz/nas-backup.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Instalar script de sincronización, verificación y restauración de respaldos
+  ansible.builtin.template:
+    src: nas_sync_respaldos.sh.j2
+    dest: /usr/local/sbin/nas_sync_respaldos.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Desplegar unidad systemd de respaldo
+  ansible.builtin.template:
+    src: raiz-nas-backup.service.j2
+    dest: /etc/systemd/system/raiz-nas-backup.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar systemd
+
+- name: Desplegar temporizador systemd de respaldo
+  ansible.builtin.template:
+    src: raiz-nas-backup.timer.j2
+    dest: /etc/systemd/system/raiz-nas-backup.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar systemd
+
+- name: Aplicar recarga de systemd pendiente antes de habilitar timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Habilitar e iniciar temporizador de respaldos automáticos
+  ansible.builtin.systemd:
+    name: raiz-nas-backup.timer
+    enabled: true
+    state: started

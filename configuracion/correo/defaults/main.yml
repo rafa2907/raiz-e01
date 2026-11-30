@@ -1,0 +1,58 @@
+---
+mail_hostname: "ben-coa-mail01"
+mail_internal_domain: "int.litoralcafe.mx"
+mail_domain: "litoralcafe.mx"
+mail_public_fqdn: "mail.litoralcafe.mx"
+mail_server_ip: "10.10.17.10"
+
+# Selector DKIM oficial (Ficha Maestra sección 6.4)
+mail_dkim_selector: "raiz2026"
+mail_dkim_opendkim_socket: "inet:8891@127.0.0.1"
+mail_dkim_postfix_milter: "inet:127.0.0.1:8891"
+
+# Certificados TLS (autogenerados en laboratorio; reemplazables por PKI de HQ-XAL)
+mail_tls_cert: "/etc/ssl/certs/mail-litoralcafe.crt"
+mail_tls_key: "/etc/ssl/private/mail-litoralcafe.key"
+
+# Redes autorizadas para envío/relay (loopback, Coatepec y nodos candidatos de Zabbix)
+mail_trusted_networks:
+  - "127.0.0.0/8"
+  - "[::1]/128"
+  - "10.10.1.12/32"
+  - "10.10.1.20/32"
+  - "10.10.17.0/24"
+  - "192.168.122.0/24"
+
+# Grupos y usuarios alineados 1:1 con OpenLDAP de HQ-XAL + cuenta de alertas Zabbix
+mail_groups:
+  - "ti"
+  - "calidad-exportacion"
+  - "planta-xalapa"
+  - "planta-coatepec"
+  - "planta-huatusco"
+  - "planta-cordoba"
+  - "monitoreo"
+
+mail_users:
+  - { name: "rsolis", uid: 10001, group: "ti", extra_groups: ["planta-xalapa"] }
+  - { name: "imendoza", uid: 10002, group: "planta-coatepec", extra_groups: [] }
+  - { name: "preyes", uid: 10003, group: "planta-huatusco", extra_groups: [] }
+  - { name: "turibe", uid: 10004, group: "planta-cordoba", extra_groups: ["calidad-exportacion"] }
+  - { name: "uprueba", uid: 10005, group: "calidad-exportacion", extra_groups: [] }
+  - { name: "lcampos", uid: 10006, group: "calidad-exportacion", extra_groups: [] }
+  - { name: "tmp-jlopez", uid: 10007, group: "planta-coatepec", extra_groups: [] }
+  - { name: "monitoreo", uid: 10020, group: "monitoreo", extra_groups: ["ti"] }
+
+# Política DMARC y ruta de exportación de registros DNS para BIND9 (Integrante A)
+mail_dmarc_policy: "quarantine"
+mail_dmarc_rua: "mailto:rsolis@litoralcafe.mx"
+mail_dns_export_path: "/etc/raiz/dns-correo-litoralcafe.mx.zone"
+
+# Integración LDAPS con HQ-XAL (preparada para enlace entre sedes)
+mail_ldap_enabled: false
+mail_ldap_uri: "ldaps://hq-xal-ldap01.int.litoralcafe.mx"
+mail_ldap_base_dn: "dc=litoralcafe,dc=mx"
+mail_ldap_bind_dn: "uid=svc-correo,ou=servicios,dc=litoralcafe,dc=mx"
+
+# Contraseñas de buzones inyectadas desde .secrets/coatepec.yml (nunca en Git)
+mail_user_passwords: {}

@@ -1,0 +1,60 @@
+---
+- name: Instalar Postfix, Dovecot, OpenDKIM y herramientas de verificación
+  ansible.builtin.apt:
+    name:
+      - postfix
+      - dovecot-core
+      - dovecot-imapd
+      - opendkim
+      - opendkim-tools
+      - openssl
+      - swaks
+      - curl
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Configurar /etc/mailname con el dominio corporativo
+  ansible.builtin.copy:
+    content: "{{ mail_domain }}\n"
+    dest: /etc/mailname
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar postfix
+
+- name: Crear directorio de exportación operativa /etc/raiz
+  ansible.builtin.file:
+    path: /etc/raiz
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Generar certificado TLS autofirmado de laboratorio si no existe
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -newkey rsa:2048 -days 365
+    -keyout {{ mail_tls_key }}
+    -out {{ mail_tls_cert }}
+    -subj "/CN={{ mail_public_fqdn }}/O=Grupo Litoral Cafe/OU=BEN-COA"
+    -addext "subjectAltName=DNS:{{ mail_public_fqdn }},DNS:{{ mail_hostname }}.{{ mail_internal_domain }},IP:{{ mail_server_ip }}"
+  args:
+    creates: "{{ mail_tls_cert }}"
+  notify:
+    - Reiniciar postfix
+    - Reiniciar dovecot
+
+- name: Asegurar permisos del certificado TLS público
+  ansible.builtin.file:
+    path: "{{ mail_tls_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Asegurar permisos restrictivos de la llave privada TLS
+  ansible.builtin.file:
+    path: "{{ mail_tls_key }}"
+    owner: root
+    group: root
+    mode: "0600"
