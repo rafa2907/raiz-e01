@@ -1,0 +1,22 @@
+# Motor de contenedores desde los repositorios de Debian 13 (sin repos de terceros).
+- name: Docker | instalar motor y Compose v2
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Docker | servicio activo
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+  when: gestionar_servicios
+
+- name: Docker | detectar la forma de invocar Compose
+  ansible.builtin.shell: "docker compose version >/dev/null 2>&1 && echo 'docker compose' || echo 'docker-compose'"
+  register: docker_compose_det
+  changed_when: false
+
+- name: Docker | registrar comando de Compose
+  ansible.builtin.set_fact:
+    compose_cmd: "{{ docker_compose_det.stdout | trim }}"

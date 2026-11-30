@@ -1,0 +1,4 @@
+# Administrado por Ansible (rol base)
+auto {{ iface_lan }}
+iface {{ iface_lan }} inet static
+    address {{ nodos[inventory_hostname].ip }}/{{ lab_prefijo }}

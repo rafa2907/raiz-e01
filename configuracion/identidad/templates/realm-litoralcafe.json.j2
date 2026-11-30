@@ -1,0 +1,103 @@
+{% set mapeador_grupos = {
+  "name": "grupos", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
+  "consentRequired": false,
+  "config": {"full.path": "false", "id.token.claim": "true", "access.token.claim": "true",
+             "userinfo.token.claim": "true", "claim.name": "groups"}
+} %}
+{% set clientes = [] %}
+{% for id, c in oidc_clientes.items() %}
+{%   set callbacks = c.redirect_uris | default([]) %}
+{%   set retornos_logout = c.post_logout_redirect_uris | default([]) %}
+{%   set atributos = {} %}
+{%   if retornos_logout %}{% set _ = atributos.update({"post.logout.redirect.uris": retornos_logout | join("##")}) %}{% endif %}
+{%   if c.pkce | default(true) %}{% set _ = atributos.update({"pkce.code.challenge.method": "S256"}) %}{% endif %}
+{%   set _ = clientes.append({
+       "clientId": id, "name": id, "enabled": callbacks | length > 0, "protocol": "openid-connect",
+       "publicClient": false, "clientAuthenticatorType": "client-secret", "secret": vault_oidc_secretos[id],
+       "standardFlowEnabled": true, "implicitFlowEnabled": false,
+       "directAccessGrantsEnabled": false, "serviceAccountsEnabled": false,
+       "rootUrl": c.url, "baseUrl": c.url, "redirectUris": callbacks, "webOrigins": [c.url],
+       "attributes": atributos, "protocolMappers": [mapeador_grupos]}) %}
+{% endfor %}
+{% if idp_cliente_validacion %}
+{%   set _ = clientes.append({
+       "clientId": "validacion-raiz", "name": "Validación automatizada (sin acceso a aplicaciones)",
+       "enabled": true, "protocol": "openid-connect", "publicClient": true,
+       "standardFlowEnabled": false, "implicitFlowEnabled": false,
+       "directAccessGrantsEnabled": true, "serviceAccountsEnabled": false,
+       "redirectUris": [], "webOrigins": [], "protocolMappers": [mapeador_grupos]}) %}
+{% endif %}
+{% set grupos = [] %}
+{% for g in directorio_grupos %}
+{%   set _ = grupos.append({"name": g, "path": "/" ~ g, "realmRoles": [idp_rol_admin] if g == idp_grupo_admin else []}) %}
+{% endfor %}
+{% macro attr(nombre, ldap, modelo, obligatorio) %}{{ {
+  "name": nombre, "providerId": "user-attribute-ldap-mapper", "subComponents": {},
+  "config": {"ldap.attribute": [ldap], "user.model.attribute": [modelo], "read.only": ["true"],
+             "always.read.value.from.ldap": ["true"], "is.mandatory.in.ldap": [obligatorio]}
+} | to_json }}{% endmacro %}
+{% set federacion = {
+  "name": "ldap-litoralcafe", "providerId": "ldap",
+  "subComponents": {"org.keycloak.storage.ldap.mappers.LDAPStorageMapper": [
+    attr("username", "uid", "username", "true") | from_json,
+    attr("email", "mail", "email", "false") | from_json,
+    attr("first name", "givenName", "firstName", "true") | from_json,
+    attr("last name", "sn", "lastName", "true") | from_json,
+    {"name": "grupos", "providerId": "group-ldap-mapper", "subComponents": {},
+     "config": {"groups.dn": ["ou=grupos," ~ ldap_base], "group.name.ldap.attribute": ["cn"],
+                "group.object.classes": ["groupOfNames"], "preserve.group.inheritance": ["false"],
+                "ignore.missing.groups": ["true"], "membership.ldap.attribute": ["member"],
+                "membership.attribute.type": ["DN"], "membership.user.ldap.attribute": ["uid"],
+                "mode": ["READ_ONLY"], "user.roles.retrieve.strategy": ["LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"],
+                "memberof.ldap.attribute": ["memberOf"], "drop.non.existing.groups.during.sync": ["false"],
+                "groups.path": ["/"]}}
+  ]},
+  "config": {
+    "enabled": ["true"], "priority": ["0"], "vendor": ["other"],
+    "connectionUrl": ["ldaps://" ~ fqdn_ldap ~ ":636"], "useTruststoreSpi": ["always"], "startTls": ["false"],
+    "authType": ["simple"], "bindDn": ["uid=svc-keycloak,ou=servicios," ~ ldap_base],
+    "bindCredential": [vault_ldap_svc.keycloak],
+    "usersDn": ["ou=personas," ~ ldap_base], "searchScope": ["2"],
+    "userObjectClasses": ["inetOrgPerson, organizationalPerson"],
+    "usernameLDAPAttribute": ["uid"], "rdnLDAPAttribute": ["uid"], "uuidLDAPAttribute": ["entryUUID"],
+    "editMode": ["READ_ONLY"], "importEnabled": ["true"], "syncRegistrations": ["false"],
+    "trustEmail": ["true"], "validatePasswordPolicy": ["false"], "pagination": ["false"],
+    "connectionPooling": ["true"], "cachePolicy": ["DEFAULT"], "batchSizeForSync": ["1000"],
+    "fullSyncPeriod": ["3600"], "changedSyncPeriod": ["300"],
+    "allowKerberosAuthentication": ["false"], "useKerberosForPasswordAuthentication": ["false"]
+  }
+} %}
+{{ {
+  "realm": realm,
+  "enabled": true,
+  "displayName": "Grupo Litoral Café — Proyecto RAÍZ",
+  "sslRequired": "all",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "ssoSessionIdleTimeout": idp_sesion_inactiva_seg,
+  "ssoSessionMaxLifespan": idp_sesion_maxima_seg,
+  "accessTokenLifespan": 300,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["es", "en"],
+  "defaultLocale": "es",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "roles": {"realm": [{"name": idp_rol_admin,
+                       "description": "Cuenta administrativa: segundo factor obligatorio"}]},
+  "groups": grupos,
+  "clients": clientes,
+  "components": {"org.keycloak.storage.UserStorageProvider": [federacion]}
+} | to_nice_json(ensure_ascii=False) }}

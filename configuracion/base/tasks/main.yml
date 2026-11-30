@@ -1,0 +1,57 @@
+# Base común de todo nodo Debian 13: nombre, red del laboratorio y confianza en la CA interna.
+- name: Verificar que el nodo es Debian 13
+  ansible.builtin.assert:
+    that: ansible_facts['distribution'] == 'Debian' and ansible_facts['distribution_major_version'] == '13'
+    fail_msg: "Se esperaba Debian 13 y se encontró {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+  when: gestionar_servicios
+
+- name: Paquetes base
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, dnsutils, ifupdown]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Nombre de host según la convención <sitio>-<función><nn>
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+  when: gestionar_servicios
+
+- name: Resolución local del propio nombre
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1 {{ inventory_hostname }}.{{ dominio_interno }} {{ inventory_hostname }}"
+  when: gestionar_servicios
+
+- name: Comprobar que existe la interfaz de la red interna y que la red usa ifupdown
+  ansible.builtin.assert:
+    that:
+      - iface_lan in ansible_facts['interfaces']
+    fail_msg: >-
+      No existe {{ iface_lan }}. Diagnóstico en la VM: `ip -br link`. Interfaces vistas:
+      {{ ansible_facts['interfaces'] | join(', ') }}. Ajusta `iface_lan` en principal.yml
+      o revisa que la VM tenga el 2.º adaptador en la red interna.
+  when: gestionar_servicios
+
+- name: IP fija en la red interna del laboratorio
+  ansible.builtin.template:
+    src: raiz-lan.j2
+    dest: /etc/network/interfaces.d/raiz-lan
+    mode: "0644"
+  notify: Levantar interfaz LAN
+  when: gestionar_servicios
+
+- name: Aplicar la red antes de continuar
+  ansible.builtin.meta: flush_handlers
+
+- name: Asegurar la CA interna en el nodo de control
+  ansible.builtin.include_role:
+    name: pki
+    tasks_from: ca
+
+- name: Instalar la CA interna como raíz de confianza
+  ansible.builtin.copy:
+    src: "{{ pki_dir }}/ca.crt"
+    dest: /usr/local/share/ca-certificates/raiz-ca.crt
+    mode: "0644"
+  notify: Actualizar almacén de CA

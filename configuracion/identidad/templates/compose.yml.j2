@@ -1,0 +1,33 @@
+# Administrado por Ansible (rol identidad). Los secretos están en *.env (0600), no aquí.
+name: raiz-identidad
+services:
+  db:
+    image: {{ idp_imagen_db }}
+    restart: unless-stopped
+    env_file: db.env
+    volumes:
+      - kc-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: {{ idp_imagen_keycloak }}
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    env_file: keycloak.env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "443:8443"
+    extra_hosts:
+      - "{{ fqdn_ldap }}:{{ ip_idp }}"
+    volumes:
+      - ./tls:/opt/keycloak/conf/tls:ro
+      - ./realm:/opt/keycloak/data/import:ro
+
+volumes:
+  kc-db:

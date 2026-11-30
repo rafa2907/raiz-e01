@@ -1,0 +1,139 @@
+# Keycloak + PostgreSQL en contenedores sobre hq-xal-idp01. Realm, federación y clientes como código.
+- name: IdP | nombres del SSO y del LDAP resolubles en el propio nodo
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '\s{{ item | regex_escape }}$'
+    line: "{{ ip_idp }} {{ item }}"
+  loop: ["{{ fqdn_sso }}", "{{ fqdn_ldap }}"]
+
+- name: IdP | limitar en el invitado el acceso a los archivos de ejecución
+  ansible.builtin.file:
+    path: "{{ idp_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: IdP | puntos de montaje del contenedor
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: ["{{ idp_dir }}/tls", "{{ idp_dir }}/realm"]
+
+- name: IdP | emitir certificado del SSO con la CA interna
+  ansible.builtin.include_role:
+    name: pki
+    tasks_from: emitir
+  vars:
+    pki_nombre: sso
+    pki_sans: ["DNS:{{ fqdn_sso }}", "DNS:{{ inventory_hostname }}.{{ dominio_interno }}", "IP:{{ ip_idp }}"]
+
+- name: IdP | certificado, llave y CA para el contenedor
+  ansible.builtin.copy:
+    src: "{{ pki_dir }}/{{ item.src }}"
+    dest: "{{ idp_dir }}/tls/{{ item.dest }}"
+    owner: "{{ idp_uid_contenedor }}"
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {src: sso.crt, dest: tls.crt, mode: "0444"}
+    - {src: sso.key, dest: tls.key, mode: "0400"}
+    - {src: ca.crt, dest: raiz-ca.pem, mode: "0444"}
+  register: idp_tls
+
+- name: IdP | comprobar callbacks exactos de las aplicaciones registradas
+  ansible.builtin.assert:
+    that:
+      - uri is match('^https://[^/#*]+/[^#*]*$')
+      - item.0.value.pkce | default(true) | bool
+    quiet: true
+  vars:
+    uri: "{{ item.1 }}"
+    clientes_con_callback: "{{ oidc_clientes | dict2items | selectattr('value.redirect_uris', 'defined') | list }}"
+  loop: "{{ clientes_con_callback | subelements('value.redirect_uris') }}"
+  loop_control:
+    label: "{{ item.0.key }}"
+
+- name: IdP | definición del realm (contiene secretos, solo lo lee el contenedor)
+  ansible.builtin.template:
+    src: realm-litoralcafe.json.j2
+    dest: "{{ idp_dir }}/realm/realm-{{ realm }}.json"
+    owner: "{{ idp_uid_contenedor }}"
+    group: root
+    mode: "0400"
+  register: idp_realm_archivo
+  no_log: true
+
+- name: IdP | variables de entorno con secretos
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ idp_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: [keycloak.env, db.env]
+  no_log: true
+
+- name: IdP | definición de Compose
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ idp_dir }}/compose.yml"
+    mode: "0644"
+
+- name: IdP | levantar contenedores (solo recrea si cambió la definición)
+  ansible.builtin.command:
+    cmd: "{{ compose_cmd }} -f compose.yml up -d --quiet-pull"
+    chdir: "{{ idp_dir }}"
+  register: idp_up
+  changed_when: "idp_up.stderr is search('Creat|Recreat|Start|Pull')"
+
+- name: IdP | reiniciar Keycloak si cambió su certificado
+  ansible.builtin.command:
+    cmd: "{{ compose_cmd }} -f compose.yml restart keycloak"
+    chdir: "{{ idp_dir }}"
+  when: idp_tls is changed and idp_up is not changed
+
+- name: IdP | esperar a que el realm responda por HTTPS
+  ansible.builtin.uri:
+    url: "{{ url_sso }}/realms/{{ realm }}/.well-known/openid-configuration"
+    ca_path: "{{ idp_dir }}/tls/raiz-ca.pem"
+  register: idp_listo
+  until: idp_listo.status == 200
+  retries: 40
+  delay: 10
+
+- name: IdP | aviso si el realm ya existía y su definición cambió
+  ansible.builtin.debug:
+    msg: >-
+      El archivo del realm cambió, pero Keycloak solo lo importa cuando el realm NO existe.
+      Revisar y aplicar una migración del realm mediante la API de administración.
+  when: idp_realm_archivo is changed and idp_up is not changed
+
+- name: IdP | copiar script de posconfiguración
+  ansible.builtin.copy:
+    src: kc_posconfig.py
+    dest: "{{ idp_dir }}/kc_posconfig.py"
+    mode: "0755"
+
+- name: IdP | flujos MFA, roles del grupo administrador, scopes y sincronización LDAP
+  ansible.builtin.command: "python3 {{ idp_dir }}/kc_posconfig.py"
+  environment:
+    KC_URL: "{{ url_sso }}"
+    KC_REALM: "{{ realm }}"
+    KC_CAFILE: "{{ idp_dir }}/tls/raiz-ca.pem"
+    KC_CLIENT_ID: "{{ idp_admin_cliente }}"
+    KC_CLIENT_SECRET: "{{ vault_kc_admin_cliente_secreto }}"
+    KC_ROL_ADMIN: "{{ idp_rol_admin }}"
+    KC_GRUPO_ADMIN: "{{ idp_grupo_admin }}"
+    KC_CLIENTES_LAB: "{{ idp_clientes_lab | bool | ternary('true', 'false') }}"
+    KC_CLIENTES: "{{ oidc_clientes.keys() | join(',') }}"
+  register: idp_pos
+  no_log: true
+  changed_when: "'CAMBIO:' in idp_pos.stdout"
+
+- name: IdP | resultado de la posconfiguración
+  ansible.builtin.debug:
+    var: idp_pos.stdout_lines

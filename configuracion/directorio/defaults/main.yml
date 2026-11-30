@@ -1,0 +1,10 @@
+ldap_admin_dn: "cn=admin,{{ ldap_base }}"
+ldap_politica_dn: "cn=default,ou=politicas,{{ ldap_base }}"
+ldap_gid_personal: 10000
+directorio_reinicio_cmd: systemctl restart slapd
+# Política de contraseñas (docs/politicas-identidad.md)
+ldap_pwd_min: 12
+ldap_pwd_historial: 5
+ldap_pwd_intentos: 5
+ldap_pwd_bloqueo_seg: 900
+ldap_pwd_vigencia_seg: 15552000   # 180 días

@@ -1,0 +1,21 @@
+// Administrado por Ansible (rol dns)
+acl "raiz-interna" {
+    localhost;
+{% for red in redes_internas %}
+    {{ red }};
+{% endfor %}
+    172.16.0.0/12;   // redes puente de Docker en este nodo
+};
+
+options {
+    directory "/var/cache/bind";
+    listen-on { any; };
+    listen-on-v6 { none; };
+    recursion yes;
+    allow-query { "raiz-interna"; };
+    allow-recursion { "raiz-interna"; };
+    allow-transfer { none; };
+    forwarders { {% for f in dns_reenviadores %}{{ f }}; {% endfor %}};
+    dnssec-validation {{ dns_validacion_dnssec }};
+    version "no disponible";
+};

@@ -24,3 +24,20 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+# Secretos y estado: nunca al repositorio
+.vault_pass
+/pki/
+*.key
+*.pem
+*.retry
+.env
+*.tfstate*
+.vagrant/
+__pycache__/
+
+# Evidencias completas y secretos locales: publicar solo capturas revisadas en docs/.
+Evidencias/
+.venv/
+.ansible/
+inventario/group_vars/all/vault.yml
+*.env

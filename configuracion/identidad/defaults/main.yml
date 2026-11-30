@@ -1,0 +1,14 @@
+idp_dir: /opt/raiz/identidad
+idp_imagen_keycloak: quay.io/keycloak/keycloak:26.8.2
+idp_imagen_db: docker.io/library/postgres:17-alpine
+idp_heap: "-Xms256m -Xmx768m"
+idp_admin_cliente: raiz-automatizacion      # cuenta de servicio de arranque (sin contraseña humana)
+idp_rol_admin: admin-infra                  # rol que obliga MFA; lo recibe el grupo LDAP cn=ti
+idp_grupo_admin: ti
+idp_cliente_validacion: true                # cliente público solo para `make validar` (ver ADR)
+idp_uid_contenedor: 1000                    # usuario "keycloak" dentro de la imagen oficial
+idp_sesion_inactiva_seg: 1800
+idp_sesion_maxima_seg: 36000
+
+# Los callbacks se resuelven exclusivamente en el cliente de Xalapa.
+idp_clientes_lab: true
