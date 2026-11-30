@@ -1,0 +1,10 @@
+- name: Reiniciar zabbix-server
+  ansible.builtin.service:
+    name: zabbix-server
+    state: restarted
+  when: not ansible_check_mode
+- name: Reiniciar zabbix-agent2
+  ansible.builtin.service:
+    name: zabbix-agent2
+    state: restarted
+  when: not ansible_check_mode
