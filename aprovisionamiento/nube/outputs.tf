@@ -26,6 +26,14 @@ output "portal_https_url" {
   value = "https://trazabilidad.${replace(azurerm_public_ip.app01.ip_address, ".", "-")}.sslip.io"
 }
 
+output "tienda_domain" {
+  value = "tienda.${replace(azurerm_public_ip.app01.ip_address, ".", "-")}.sslip.io"
+}
+
+output "tienda_https_url" {
+  value = "https://tienda.${replace(azurerm_public_ip.app01.ip_address, ".", "-")}.sslip.io"
+}
+
 output "azure_fqdn" {
   value = azurerm_public_ip.app01.fqdn
 }
