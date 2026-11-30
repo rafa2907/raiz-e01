@@ -1,0 +1,8 @@
+- name: Reiniciar zabbix-server
+  ansible.builtin.service:
+    name: zabbix-server
+    state: restarted
+- name: Reiniciar zabbix-agent2
+  ansible.builtin.service:
+    name: zabbix-agent2
+    state: restarted
