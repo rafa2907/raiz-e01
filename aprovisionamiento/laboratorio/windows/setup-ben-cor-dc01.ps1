@@ -2,7 +2,7 @@
 param(
 [string]$NewComputerName = "ben-cor-dc01",
 [string]$DomainName = "cor.int.litoralcafe.mx",
-[string]$ZabbixServerIp = "10.10.1.20"
+[string]$ZabbixServerIp = "10.10.1.12"
 )
 
 if ($env:COMPUTERNAME -ne $NewComputerName) {

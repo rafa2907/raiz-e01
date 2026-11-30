@@ -1,20 +1,20 @@
 lab_network:
   bridge_name: br-raiz-lab
-  subnet_cordoba: 10.10.30.0/24
-  zabbix_server_ip: 10.10.1.20
+  subnet_cordoba: 10.10.49.0/24
+  zabbix_server_ip: 10.10.1.12
   nube_app_target: 10.10.240.1:10050
 lab_vms:
 - name: ben-cor-dc01
   os: windows-server-2025
   role: domain-controller-dns
-  ip: 10.10.30.10
+  ip: 10.10.49.10
   vcpu: 2
   ram_mb: 4096
   disk_gb: 60
 - name: ben-hua-srv01
   os: debian-13
   role: lab-node
-  ip: 10.10.30.20
+  ip: 10.10.33.10
   vcpu: 2
   ram_mb: 2048
   disk_gb: 30
