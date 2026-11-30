@@ -1,0 +1,41 @@
+---
+- name: Instalar paquetes de Samba
+  ansible.builtin.apt:
+    name:
+      - samba
+      - smbclient
+    state: present
+
+- name: Desplegar configuración de Samba (>= SMB 2.1)
+  ansible.builtin.template:
+    src: smb.conf.j2
+    dest: /etc/samba/smb.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "testparm -s %s"
+  notify: Reiniciar smbd
+
+- name: Consultar usuarios ya registrados en Samba
+  ansible.builtin.command: "pdbedit -L"
+  register: nas_smb_existing
+  changed_when: false
+
+- name: Registrar usuarios Samba usando secretos externos (.secrets/coatepec.yml)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    printf '%s\n%s\n' "$SMB_PASS" "$SMB_PASS" | smbpasswd -s -a "{{ item.key }}"
+  args:
+    executable: /bin/bash
+  environment:
+    SMB_PASS: "{{ item.value }}"
+  loop: "{{ nas_smb_passwords | dict2items }}"
+  when: "item.key not in (nas_smb_existing.stdout_lines | map('regex_replace', ':.*$', '') | list)"
+  no_log: true
+  changed_when: true
+
+- name: Habilitar e iniciar servicio smbd
+  ansible.builtin.service:
+    name: smbd
+    state: started
+    enabled: true

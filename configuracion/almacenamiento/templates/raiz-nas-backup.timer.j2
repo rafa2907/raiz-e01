@@ -1,0 +1,9 @@
+[Unit]
+Description=Temporizador diario de respaldos en ben-coa-nas01
+
+[Timer]
+OnCalendar={{ nas_backup_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+// Administrado por Ansible (rol dns)
+zone "{{ dominio_interno }}" { type primary; file "/etc/bind/db.{{ dominio_interno }}"; };
+{% for inv in dns_inversas %}
+zone "{{ inv }}.in-addr.arpa" { type primary; file "/etc/bind/db.{{ inv }}.in-addr.arpa"; };
+{% endfor %}
+{% for z in dns_internos_de_publicos %}
+zone "{{ z.nombre }}" { type primary; file "/etc/bind/db.{{ z.nombre }}"; };
+{% endfor %}
+{% for r in dns_reenvio_condicional %}
+zone "{{ r.zona }}" { type forward; forward only; forwarders { {% for d in r.destinos %}{{ d }}; {% endfor %}}; };
+{% endfor %}

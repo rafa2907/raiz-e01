@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FROM_USER="${1:-imendoza}"
+TO_USER="${2:-rsolis}"
+FROM_PASS="${MAIL_TEST_FROM_PASS:?Define MAIL_TEST_FROM_PASS}"
+TO_PASS="${MAIL_TEST_TO_PASS:?Define MAIL_TEST_TO_PASS}"
+DOMAIN="{{ mail_domain }}"
+SELECTOR="{{ mail_dkim_selector }}"
+TOKEN="RAIZ-E2E-$(date -u +%Y%m%d%H%M%S)"
+MAILBOX="/home/${TO_USER}/Maildir/new"
+
+echo "[1/3] Enviando correo autenticado por STARTTLS (587) de ${FROM_USER}@${DOMAIN} a ${TO_USER}@${DOMAIN}..."
+if ! SWAKS_OUT="$(swaks --server 127.0.0.1 --port 587 --tls \
+  --auth LOGIN --auth-user "${FROM_USER}@${DOMAIN}" --auth-password "${FROM_PASS}" \
+  --from "${FROM_USER}@${DOMAIN}" \
+  --to "${TO_USER}@${DOMAIN}" \
+  --header "Subject: Prueba automatizada ${TOKEN}" \
+  --body "Mensaje de verificacion U3 para Grupo Litoral Cafe (${TOKEN})." 2>&1)"; then
+  echo "${SWAKS_OUT}" >&2
+  exit 1
+fi
+
+echo "[2/3] Esperando entrega en ${MAILBOX} y verificando firma DKIM (${SELECTOR})..."
+MSG_FILE=""
+for _ in $(seq 1 10); do
+  MSG_FILE="$(grep -rl "${TOKEN}" "${MAILBOX}" 2>/dev/null | head -n 1 || true)"
+  [[ -n "${MSG_FILE}" ]] && break
+  sleep 1
+done
+
+if [[ -z "${MSG_FILE}" ]]; then
+  echo "ERROR: El mensaje ${TOKEN} no llego a ${MAILBOX}" >&2
+  exit 1
+fi
+
+if ! grep -q '^DKIM-Signature:' "${MSG_FILE}"; then
+  echo "ERROR: El mensaje entregado no contiene cabecera DKIM-Signature" >&2
+  exit 1
+fi
+
+grep -A 4 '^DKIM-Signature:' "${MSG_FILE}"
+grep -q "s=${SELECTOR}" "${MSG_FILE}"
+grep -q "d=${DOMAIN}" "${MSG_FILE}"
+
+echo "[3/3] Verificando acceso IMAPS (993) para ${TO_USER}@${DOMAIN}..."
+curl -fsSk --url "imaps://127.0.0.1:993/INBOX" \
+  --user "${TO_USER}@${DOMAIN}:${TO_PASS}" \
+  --request "STATUS INBOX (MESSAGES UNSEEN)"
+
+rm -f "${MSG_FILE}"
+echo "MAIL_E2E_OK: envio_587=OK entrega_maildir=OK dkim_${SELECTOR}=OK imaps_993=OK"

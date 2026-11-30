@@ -49,3 +49,16 @@ make audit-secrets
 - [Informe de rendimiento](docs/informe-rendimiento.md)
 - [Guía de integración para el equipo](docs/guia-equipo-integracion.md)
 - [Declaración de uso de fuentes e IA](docs/declaracion-ia-fuentes.md)
+
+## Xalapa corporativo
+
+Xalapa (Parte A, equipo e01) requiere VirtualBox, una base Debian 13 clonable, una llave SSH y Ansible con `community.general` y `community.crypto`.
+
+| Objetivo | Alcance |
+|---|---|
+| `XAL_BASE=hq-xal-base-prueba make crear` | Crea o reutiliza la VM de Xalapa, conserva CA y Vault, configura DNS, LDAP y Keycloak y ejecuta la validación. En un clon nuevo, exporta antes `XAL_BASE_SSH_FINGERPRINT`. |
+| `make validar` | Lee y verifica los servicios de la VM de Xalapa. |
+| `make destruir CONFIRMAR_BORRADO_VM=SI` | Elimina exclusivamente una copia Xalapa de recuperación identificada por UUID, apagada, con nombre, puerto y red separados. Requiere autorización de borrado. |
+| `make up` / `make destroy` | Objetivos existentes de nube del equipo. |
+
+Consulta el [procedimiento y las variables de Xalapa](docs/xalapa.md), la [matriz](docs/matriz-xalapa.md), el [estado comprobado](docs/estado-xalapa.md) y las [evidencias](docs/evidencias/xalapa/README.md).

@@ -1,0 +1,84 @@
+---
+- name: Instalar paquetes base para RAID 5, XFS, ACL y utilidades
+  ansible.builtin.apt:
+    name:
+      - mdadm
+      - xfsprogs
+      - acl
+      - quota
+      - rsync
+      - rclone
+      - postgresql
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Verificar si el arreglo RAID ya existe
+  ansible.builtin.stat:
+    path: "{{ nas_raid_device }}"
+  register: nas_raid_stat
+
+- name: Crear arreglo RAID 5 por software sobre discos virtuales
+  ansible.builtin.command: >
+    mdadm --create {{ nas_raid_device }}
+    --level={{ nas_raid_level }}
+    --raid-devices={{ nas_raid_disks | length }}
+    --metadata=1.2
+    --run
+    {{ nas_raid_disks | join(' ') }}
+  when: not nas_raid_stat.stat.exists
+  changed_when: true
+
+- name: Esperar sincronización inicial del arreglo RAID 5
+  ansible.builtin.command: "mdadm --wait {{ nas_raid_device }}"
+  register: nas_raid_wait
+  when: not nas_raid_stat.stat.exists
+  changed_when: false
+  failed_when: nas_raid_wait.rc not in [0, 1]
+
+- name: Obtener definición actual del arreglo RAID para mdadm.conf
+  ansible.builtin.command: "mdadm --detail --scan {{ nas_raid_device }}"
+  register: nas_mdadm_scan
+  changed_when: false
+
+- name: Persistir definición del arreglo RAID en /etc/mdadm/mdadm.conf
+  ansible.builtin.blockinfile:
+    path: /etc/mdadm/mdadm.conf
+    create: true
+    mode: "0644"
+    marker: "# {mark} ANSIBLE MANAGED RAID RAIZ"
+    block: "{{ nas_mdadm_scan.stdout | regex_replace(' spares=[0-9]+', '') }}"
+  notify: Actualizar initramfs
+
+- name: Comprobar sistema de archivos actual en el dispositivo RAID
+  ansible.builtin.command: "blkid -o value -s TYPE {{ nas_raid_device }}"
+  register: nas_raid_fstype
+  changed_when: false
+  failed_when: false
+
+- name: Formatear el arreglo RAID 5 con XFS
+  ansible.builtin.command: "mkfs.xfs -L {{ nas_fs_label }} {{ nas_raid_device }}"
+  when: nas_raid_fstype.stdout | trim != 'xfs'
+  changed_when: true
+
+- name: Obtener UUID del sistema de archivos XFS
+  ansible.builtin.command: "blkid -o value -s UUID {{ nas_raid_device }}"
+  register: nas_raid_uuid
+  changed_when: false
+
+- name: Garantizar existencia del punto de montaje NAS
+  ansible.builtin.file:
+    path: "{{ nas_mount_point }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Montar arreglo RAID 5 por UUID con cuotas XFS activas
+  ansible.posix.mount:
+    path: "{{ nas_mount_point }}"
+    src: "UUID={{ nas_raid_uuid.stdout | trim }}"
+    fstype: xfs
+    opts: "defaults,noatime,uquota,gquota"
+    state: mounted

@@ -1,0 +1,6 @@
+---
+- name: Configurar servidor y agentes de monitoreo Zabbix (Integrante C)
+  hosts: monitoreo
+  become: true
+  roles:
+    - role: monitoreo

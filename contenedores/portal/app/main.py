@@ -1,5 +1,6 @@
-"""Portal de Trazabilidad de Lotes - Grupo Litoral Café S.A. de C.V. (Proyecto RAÍZ)."""
+"""Portal de Trazabilidad de Lotes y Tienda - Grupo Litoral Café S.A. de C.V. (Proyecto RAÍZ)."""
 
+import base64
 import hashlib
 import html
 import os
@@ -13,8 +14,8 @@ from pathlib import Path
 from typing import Optional
 
 import httpx
-from fastapi import FastAPI, Form, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
@@ -39,11 +40,30 @@ OIDC_ISSUER_URL = os.environ.get("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "portal-trazabilidad")
 OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")
 OIDC_REDIRECT_URI = os.environ.get("OIDC_REDIRECT_URI", "")
+OIDC_CA_BUNDLE = os.environ.get("OIDC_CA_BUNDLE", "")
+
+OIDC_TIENDA_CLIENT_ID = os.environ.get("OIDC_TIENDA_CLIENT_ID", "tienda")
+OIDC_TIENDA_CLIENT_SECRET = os.environ.get("OIDC_TIENDA_CLIENT_SECRET", "")
+OIDC_TIENDA_REDIRECT_URI = os.environ.get("OIDC_TIENDA_REDIRECT_URI", "")
+
 OIDC_DEMO_FALLBACK = os.environ.get("OIDC_DEMO_FALLBACK", "true").lower() == "true"
 PORTAL_DEMO_PASSWORD = os.environ.get("PORTAL_DEMO_PASSWORD", "")
 
 INIT_SQL_PATH = Path(__file__).resolve().parent.parent / "sql" / "init.sql"
 pool: Optional[ConnectionPool] = None
+
+
+def generate_pkce_pair() -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
+
+
+def get_oidc_verify() -> str | bool:
+    if OIDC_CA_BUNDLE and os.path.exists(OIDC_CA_BUNDLE):
+        return OIDC_CA_BUNDLE
+    return True
 
 
 def compute_lot_hash(
@@ -130,8 +150,8 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Portal de Trazabilidad - Grupo Litoral Café",
-    version="1.0.0",
+    title="Portal de Trazabilidad y Tienda - Grupo Litoral Café",
+    version="1.1.0",
     lifespan=lifespan,
 )
 app.add_middleware(SessionMiddleware, secret_key=PORTAL_SECRET_KEY)
@@ -172,6 +192,33 @@ def is_authorized(request: Request) -> bool:
     return False
 
 
+def exchange_oidc_code(
+    code: str,
+    redirect_uri: str,
+    client_id: str,
+    client_secret: str,
+    code_verifier: str,
+) -> dict:
+    token_url = f"{OIDC_ISSUER_URL}/protocol/openid-connect/token"
+    userinfo_url = f"{OIDC_ISSUER_URL}/protocol/openid-connect/userinfo"
+    data = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": redirect_uri,
+        "client_id": client_id,
+        "code_verifier": code_verifier,
+    }
+    if client_secret:
+        data["client_secret"] = client_secret
+    with httpx.Client(timeout=10.0, verify=get_oidc_verify()) as client:
+        tok = client.post(token_url, data=data)
+        tok.raise_for_status()
+        access_token = tok.json()["access_token"]
+        ui = client.get(userinfo_url, headers={"Authorization": f"Bearer {access_token}"})
+        ui.raise_for_status()
+        return ui.json()
+
+
 @app.get("/api/health")
 def health():
     assert pool is not None
@@ -184,6 +231,7 @@ def health():
         "db": "connected",
         "lots_count": count,
         "oidc_enabled": OIDC_ENABLED,
+        "pkce_method": "S256",
         "uptime_seconds": round(time.time() - START_TIME, 2),
     }
 
@@ -281,7 +329,9 @@ def create_lote(payload: LoteCreate, request: Request):
 def auth_login(request: Request):
     if OIDC_ENABLED and OIDC_ISSUER_URL:
         state = secrets.token_urlsafe(16)
+        verifier, challenge = generate_pkce_pair()
         request.session["oidc_state"] = state
+        request.session["oidc_code_verifier"] = verifier
         params = urllib.parse.urlencode(
             {
                 "client_id": OIDC_CLIENT_ID,
@@ -289,6 +339,8 @@ def auth_login(request: Request):
                 "scope": "openid profile email",
                 "redirect_uri": OIDC_REDIRECT_URI or str(request.url_for("auth_callback")),
                 "state": state,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
             }
         )
         return RedirectResponse(f"{OIDC_ISSUER_URL}/protocol/openid-connect/auth?{params}")
@@ -301,28 +353,13 @@ def auth_callback(request: Request, code: Optional[str] = None, state: Optional[
         return RedirectResponse("/?msg=oidc_invalido")
     if state != request.session.get("oidc_state"):
         raise HTTPException(status_code=400, detail="Estado OIDC inválido")
-    token_url = f"{OIDC_ISSUER_URL}/protocol/openid-connect/token"
-    userinfo_url = f"{OIDC_ISSUER_URL}/protocol/openid-connect/userinfo"
+    verifier = request.session.pop("oidc_code_verifier", "")
     redirect_uri = OIDC_REDIRECT_URI or str(request.url_for("auth_callback"))
-    with httpx.Client(timeout=10.0) as client:
-        tok = client.post(
-            token_url,
-            data={
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": redirect_uri,
-                "client_id": OIDC_CLIENT_ID,
-                "client_secret": OIDC_CLIENT_SECRET,
-            },
-        )
-        tok.raise_for_status()
-        access_token = tok.json()["access_token"]
-        ui = client.get(userinfo_url, headers={"Authorization": f"Bearer {access_token}"})
-        ui.raise_for_status()
-        info = ui.json()
+    info = exchange_oidc_code(code, redirect_uri, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, verifier)
     request.session["user"] = {
         "uid": info.get("preferred_username", "usuario-oidc"),
         "name": info.get("name", info.get("preferred_username", "Usuario OIDC")),
+        "groups": info.get("groups", []),
         "auth": "oidc",
     }
     return RedirectResponse("/")
@@ -334,14 +371,113 @@ def demo_login(request: Request, username: str = Form(...), password: str = Form
         raise HTTPException(status_code=403, detail="Acceso local deshabilitado")
     if not secrets.compare_digest(password, PORTAL_DEMO_PASSWORD):
         return RedirectResponse("/?msg=credenciales_invalidas", status_code=303)
-    request.session["user"] = {"uid": username.strip() or "rsolis", "name": username.strip() or "rsolis", "auth": "local"}
+    uid = username.strip() or "rsolis"
+    request.session["user"] = {"uid": uid, "name": uid, "groups": ["ti"], "auth": "local"}
     return RedirectResponse("/", status_code=303)
 
 
 @app.get("/auth/logout")
 def auth_logout(request: Request):
-    request.session.clear()
+    request.session.pop("user", None)
     return RedirectResponse("/", status_code=303)
+
+
+@app.get("/tienda/login")
+def tienda_login(request: Request):
+    if OIDC_ENABLED and OIDC_ISSUER_URL:
+        state = secrets.token_urlsafe(16)
+        verifier, challenge = generate_pkce_pair()
+        request.session["tienda_oidc_state"] = state
+        request.session["tienda_code_verifier"] = verifier
+        params = urllib.parse.urlencode(
+            {
+                "client_id": OIDC_TIENDA_CLIENT_ID,
+                "response_type": "code",
+                "scope": "openid profile email",
+                "redirect_uri": OIDC_TIENDA_REDIRECT_URI or str(request.url_for("tienda_callback")),
+                "state": state,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+            }
+        )
+        return RedirectResponse(f"{OIDC_ISSUER_URL}/protocol/openid-connect/auth?{params}")
+    return RedirectResponse("/tienda?msg=oidc_no_habilitado")
+
+
+@app.get("/tienda/callback")
+def tienda_callback(request: Request, code: Optional[str] = None, state: Optional[str] = None):
+    if not OIDC_ENABLED or not OIDC_ISSUER_URL or not code:
+        return RedirectResponse("/tienda?msg=oidc_invalido")
+    if state != request.session.get("tienda_oidc_state"):
+        raise HTTPException(status_code=400, detail="Estado OIDC inválido")
+    verifier = request.session.pop("tienda_code_verifier", "")
+    redirect_uri = OIDC_TIENDA_REDIRECT_URI or str(request.url_for("tienda_callback"))
+    info = exchange_oidc_code(code, redirect_uri, OIDC_TIENDA_CLIENT_ID, OIDC_TIENDA_CLIENT_SECRET, verifier)
+    request.session["tienda_user"] = {
+        "uid": info.get("preferred_username", "usuario-oidc"),
+        "name": info.get("name", info.get("preferred_username", "Usuario OIDC")),
+        "groups": info.get("groups", []),
+        "auth": "oidc",
+    }
+    return RedirectResponse("/tienda")
+
+
+@app.get("/tienda/logout")
+def tienda_logout(request: Request):
+    request.session.pop("tienda_user", None)
+    return RedirectResponse("/tienda", status_code=303)
+
+
+@app.get("/tienda", response_class=HTMLResponse)
+def tienda_index(request: Request, msg: Optional[str] = None):
+    data = list_lotes(limit=20)
+    lotes = data["lotes"]
+    t_user = request.session.get("tienda_user") or request.session.get("user")
+    cards = ""
+    for l in lotes:
+        cards += f"""
+        <div class="card">
+          <div class="tag">{html.escape(l['planta_origen'])}</div>
+          <h3>{html.escape(l['finca_productor'])}</h3>
+          <p>Lote: <strong>{html.escape(l['codigo_lote'])}</strong> · Proceso: {html.escape(l['proceso'])}</p>
+          <p>Puntaje SCA: <strong>{l['puntaje_sca']:.2f}</strong> · Disponible: {l['peso_kg']:.1f} kg</p>
+        </div>
+        """
+    auth_line = (
+        f"Sesión SSO activa: <strong>{html.escape(t_user['name'])}</strong> · <a href='/tienda/logout'>Salir</a>"
+        if t_user
+        else ("<a href='/tienda/login' class='btn'>Iniciar sesión con Keycloak (OIDC PKCE)</a>" if OIDC_ENABLED else "<span class='muted'>Tienda lista para OIDC (client_id=tienda)</span>")
+    )
+    alert_html = f"<div class='alert'>{html.escape(msg)}</div>" if msg else ""
+    return f"""<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tienda en Línea · Grupo Litoral Café</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 0; background: #f6f4f0; color: #241e1a; }}
+    header {{ background: #2c1e16; color: #fff; padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; }}
+    main {{ max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }}
+    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }}
+    .card {{ background: #fff; border-radius: 10px; padding: 1rem; box-shadow: 0 2px 6px rgba(0,0,0,.06); }}
+    .tag {{ background: #e8dfd3; display: inline-block; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; font-size: 0.8rem; }}
+    .btn {{ background: #5c3a21; color: #fff; padding: 0.5rem 0.9rem; border-radius: 6px; text-decoration: none; }}
+    .alert {{ background: #e6f4ea; padding: 0.6rem 1rem; border-radius: 6px; margin-bottom: 1rem; }}
+    .muted {{ color: #6e655f; }}
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>Grupo Litoral Café</strong> · Tienda en Línea de Café Certificado</div>
+    <div><a href="/" style="color:#f3d9b1">Ir al Portal de Trazabilidad</a></div>
+  </header>
+  <main>
+    {alert_html}
+    <div class="card" style="margin-bottom:1rem;">{auth_line}</div>
+    <div class="grid">{cards}</div>
+  </main>
+</body>
+</html>"""
 
 
 @app.post("/lotes/nuevo")
@@ -399,6 +535,10 @@ def metrics():
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request, planta: Optional[str] = None, msg: Optional[str] = None):
+    host = request.headers.get("host", "").lower()
+    if host.startswith("tienda."):
+        return tienda_index(request, msg=msg)
+
     data = list_lotes(planta=planta, limit=50)
     lotes = data["lotes"]
     user = request.session.get("user")
@@ -425,9 +565,11 @@ def index(request: Request, planta: Optional[str] = None, msg: Optional[str] = N
 
     auth_block = ""
     if user:
+        groups_str = ", ".join(user.get("groups", [])) or "sin grupos"
         auth_block = f"""
         <div class="auth-box">
-          Sesión activa: <strong>{html.escape(user['name'])}</strong> ({html.escape(user['auth'])})
+          Sesión activa: <strong>{html.escape(user['name'])}</strong> ({html.escape(user['auth'])} · grupos: <code>{html.escape(groups_str)}</code>)
+          · <a href="/tienda" class="btn-sec">Ir a Tienda</a>
           · <a href="/auth/logout" class="btn-sec">Cerrar sesión</a>
         </div>
         <section class="card">
@@ -450,7 +592,7 @@ def index(request: Request, planta: Optional[str] = None, msg: Optional[str] = N
         </section>
         """
     else:
-        oidc_btn = '<a href="/auth/login" class="btn">Iniciar sesión con Keycloak (OIDC)</a>' if OIDC_ENABLED else '<span class="muted">OIDC (Keycloak) preparado por variable OIDC_ENABLED</span>'
+        oidc_btn = '<a href="/auth/login" class="btn">Iniciar sesión con Keycloak (OIDC PKCE)</a>' if OIDC_ENABLED else '<span class="muted">OIDC (Keycloak PKCE S256) preparado por variable OIDC_ENABLED</span>'
         demo_form = ""
         if OIDC_DEMO_FALLBACK:
             demo_form = """
@@ -460,7 +602,7 @@ def index(request: Request, planta: Optional[str] = None, msg: Optional[str] = N
               <button type="submit">Acceso local</button>
             </form>
             """
-        auth_block = f'<div class="auth-box">{oidc_btn} {demo_form}</div>'
+        auth_block = f'<div class="auth-box">{oidc_btn} {demo_form} <a href="/tienda" class="btn-sec">Ver Tienda</a></div>'
 
     alert_html = f'<div class="alert">{html.escape(msg)}</div>' if msg else ""
 

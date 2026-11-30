@@ -1,0 +1,75 @@
+---
+- name: Crear grupos organizacionales de Grupo Litoral Café
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ nas_groups }}"
+
+- name: Crear cuentas de usuario para control de acceso al NAS
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.uid | default(omit) }}"
+    group: "{{ item.group }}"
+    groups: "{{ item.extra_groups }}"
+    append: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  loop: "{{ nas_users }}"
+
+- name: Crear directorios base dentro del NAS
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ nas_mount_point }}/ti", owner: "root", group: "ti", mode: "2770" }
+    - { path: "{{ nas_mount_point }}/evidencias", owner: "root", group: "root", mode: "0755" }
+    - { path: "{{ nas_mount_point }}/respaldos", owner: "root", group: "ti", mode: "0750" }
+    - { path: "{{ nas_backup_dir }}", owner: "svc-respaldos", group: "ti", mode: "2770" }
+    - { path: "{{ nas_identidad_backup_dir }}", owner: "svc-respaldos", group: "ti", mode: "2770" }
+
+- name: Crear directorios de evidencias por planta
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "2770"
+  loop: "{{ nas_plant_dirs }}"
+
+- name: Conceder acceso de solo lectura (ACL actual) a calidad-exportacion
+  ansible.posix.acl:
+    path: "{{ item.path }}"
+    entity: "calidad-exportacion"
+    etype: group
+    permissions: "r-x"
+    state: present
+  loop: "{{ nas_plant_dirs }}"
+
+- name: Conceder acceso de solo lectura heredado (ACL por defecto) a calidad-exportacion
+  ansible.posix.acl:
+    path: "{{ item.path }}"
+    entity: "calidad-exportacion"
+    etype: group
+    permissions: "r-x"
+    default: true
+    state: present
+  loop: "{{ nas_plant_dirs }}"
+
+- name: Aplicar cuotas XFS por grupo de manera idempotente
+  ansible.builtin.shell: |
+    set -euo pipefail
+    CUR=$(xfs_quota -x -c "report -g -b -N" "{{ nas_mount_point }}" | awk -v g="{{ item.group }}" '$1 == g {print $3":"$4}')
+    TARGET="{{ item.bsoft_kb }}:{{ item.bhard_kb }}"
+    if [ "${CUR}" != "${TARGET}" ]; then
+      xfs_quota -x -c "limit -g bsoft={{ item.bsoft_kb }}k bhard={{ item.bhard_kb }}k {{ item.group }}" "{{ nas_mount_point }}"
+      echo "QUOTA_UPDATED"
+    fi
+  args:
+    executable: /bin/bash
+  loop: "{{ nas_group_quotas }}"
+  register: nas_quota_apply
+  changed_when: "'QUOTA_UPDATED' in nas_quota_apply.stdout"

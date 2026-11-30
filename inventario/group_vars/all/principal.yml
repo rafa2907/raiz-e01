@@ -1,0 +1,36 @@
+# Convenciones de la Ficha Maestra v2.0 (sección 6). Fuente única para DNS, LDAP e IdP.
+equipo: e01
+organizacion: "Grupo Litoral Café S.A. de C.V."
+dominio_publico: litoralcafe.mx
+dominio_interno: int.litoralcafe.mx
+ldap_base: "dc=litoralcafe,dc=mx"
+
+redes_internas: [10.10.0.0/16, 10.20.0.0/16]
+lab_prefijo: 24
+iface_lan: enp0s8               # 2.º adaptador de la VM (red interna "raiz-lan")
+
+# Plan de direccionamiento: todo host que deba resolverse va aquí.
+# "alias" genera registros A adicionales hacia la misma IP.
+nodos:
+  hq-xal-ctl01:   {ip: 10.10.1.10}
+  hq-xal-idp01:   {ip: 10.10.1.11, alias: [hq-xal-ldap01, hq-xal-ns01]}
+  hq-xal-mon01:   {ip: 10.10.1.12}
+  ben-coa-mail01: {ip: 10.10.17.10}
+  ben-coa-nas01:  {ip: 10.10.17.11}
+  ben-hua-srv01:  {ip: 10.10.33.10}
+  ben-cor-dc01:   {ip: 10.10.49.10}
+  nube-app01:     {ip: 10.20.1.10}
+  nube-db01:      {ip: 10.20.2.10}
+
+ip_idp: "{{ nodos['hq-xal-idp01'].ip }}"
+fqdn_ldap: "hq-xal-ldap01.{{ dominio_interno }}"
+fqdn_sso: "sso.{{ dominio_publico }}"
+url_sso: "https://{{ fqdn_sso }}"
+realm: litoralcafe
+
+# En el entorno de pruebas sin systemd se pone en false.
+gestionar_servicios: true
+
+# La CA interna vive en el nodo de control (carpeta ignorada por git), no en una VM:
+# destruir una sede no rompe la confianza de las demás.
+pki_dir: "{{ inventory_dir }}/../pki"

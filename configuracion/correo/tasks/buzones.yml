@@ -1,0 +1,50 @@
+---
+- name: Crear grupos organizacionales para correo
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ mail_groups }}"
+
+- name: Crear cuentas de buzón alineadas al directorio de HQ-XAL
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.uid }}"
+    group: "{{ item.group }}"
+    groups: "{{ item.extra_groups }}"
+    append: true
+    shell: /usr/sbin/nologin
+    create_home: true
+    state: present
+  loop: "{{ mail_users }}"
+
+- name: Inicializar estructura Maildir por buzón
+  ansible.builtin.file:
+    path: "/home/{{ item.0.name }}/Maildir/{{ item.1 }}"
+    state: directory
+    owner: "{{ item.0.name }}"
+    group: "{{ item.0.group }}"
+    mode: "0700"
+  loop: "{{ mail_users | product(['cur', 'new', 'tmp']) | list }}"
+
+- name: Consultar usuarios que ya tienen contraseña configurada en /etc/shadow
+  ansible.builtin.shell: |
+    set -euo pipefail
+    awk -F: '$2 ~ /^\$/ {print $1}' /etc/shadow
+  args:
+    executable: /bin/bash
+  register: mail_shadow_users
+  changed_when: false
+
+- name: Asignar contraseñas iniciales de buzón desde secretos externos (.secrets/coatepec.yml)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    printf '%s:%s\n' "$MAIL_USER" "$MAIL_PASS" | chpasswd
+  args:
+    executable: /bin/bash
+  environment:
+    MAIL_USER: "{{ item.key }}"
+    MAIL_PASS: "{{ item.value }}"
+  loop: "{{ mail_user_passwords | dict2items }}"
+  when: "item.key not in mail_shadow_users.stdout_lines"
+  no_log: true
+  changed_when: true

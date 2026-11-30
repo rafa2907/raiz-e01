@@ -1,0 +1,114 @@
+---
+nas_hostname: "ben-coa-nas01"
+nas_domain: "int.litoralcafe.mx"
+nas_workgroup: "LITORAL"
+
+# Arreglo RAID 5 por software sobre discos virtuales
+nas_raid_device: "/dev/md0"
+nas_raid_level: 5
+nas_raid_disks:
+  - "/dev/vdb"
+  - "/dev/vdc"
+  - "/dev/vdd"
+nas_mount_point: "/srv/nas"
+nas_fs_label: "nas_raiz"
+
+# Grupos alineados a inventario/group_vars/all/directorio.yml (HQ-XAL)
+nas_groups:
+  - "ti"
+  - "calidad-exportacion"
+  - "planta-xalapa"
+  - "planta-coatepec"
+  - "planta-huatusco"
+  - "planta-cordoba"
+  - "respaldos"
+
+# Usuarios y UIDs alineados 1:1 con OpenLDAP de Xalapa
+nas_users:
+  - name: "rsolis"
+    uid: 10001
+    group: "ti"
+    extra_groups: ["planta-xalapa", "respaldos"]
+  - name: "imendoza"
+    uid: 10002
+    group: "planta-coatepec"
+    extra_groups: []
+  - name: "preyes"
+    uid: 10003
+    group: "planta-huatusco"
+    extra_groups: []
+  - name: "turibe"
+    uid: 10004
+    group: "planta-cordoba"
+    extra_groups: ["calidad-exportacion"]
+  - name: "uprueba"
+    uid: 10005
+    group: "calidad-exportacion"
+    extra_groups: []
+  - name: "lcampos"
+    uid: 10006
+    group: "calidad-exportacion"
+    extra_groups: []
+  - name: "tmp-jlopez"
+    uid: 10007
+    group: "planta-coatepec"
+    extra_groups: []
+  - name: "svc-respaldos"
+    group: "respaldos"
+    extra_groups: ["ti"]
+
+# Carpetas de evidencias (escritura para cada planta, solo lectura para calidad-exportacion)
+nas_plant_dirs:
+  - path: "/srv/nas/evidencias/coatepec"
+    group: "planta-coatepec"
+  - path: "/srv/nas/evidencias/huatusco"
+    group: "planta-huatusco"
+  - path: "/srv/nas/evidencias/cordoba"
+    group: "planta-cordoba"
+
+# Cuotas XFS por grupo (en KiB: 1048576 = 1 GiB, 2097152 = 2 GiB)
+nas_group_quotas:
+  - group: "ti"
+    bsoft_kb: 2097152
+    bhard_kb: 2621440
+  - group: "planta-coatepec"
+    bsoft_kb: 1048576
+    bhard_kb: 1572864
+  - group: "planta-huatusco"
+    bsoft_kb: 1048576
+    bhard_kb: 1572864
+  - group: "planta-cordoba"
+    bsoft_kb: 1048576
+    bhard_kb: 1572864
+  - group: "respaldos"
+    bsoft_kb: 2097152
+    bhard_kb: 2621440
+
+# Redes permitidas para NFSv4 (laboratorio RAÍZ + red libvirt local de prueba)
+nas_nfs_allowed_cidrs:
+  - "10.10.0.0/16"
+  - "192.168.122.0/24"
+
+# Integración LDAPS con HQ-XAL (habilitable al enlazar sedes)
+nas_ldap_enabled: false
+nas_ldap_uri: "ldaps://hq-xal-ldap01.int.litoralcafe.mx"
+nas_ldap_base_dn: "dc=litoralcafe,dc=mx"
+nas_ldap_bind_dn: "uid=svc-nas,ou=servicios,dc=litoralcafe,dc=mx"
+
+# Respaldos (trazabilidad NUBE + respaldos cifrados de identidad HQ-XAL)
+nas_backup_dir: "/srv/nas/respaldos/trazabilidad"
+nas_identidad_backup_dir: "/srv/nas/respaldos/identidad"
+nas_backup_retention_days: 14
+nas_backup_schedule: "*-*-* 03:00:00"
+nas_remote_backup_enabled: false
+nas_remote_backup_host: "10.10.240.1"
+nas_remote_backup_user: "raizadmin"
+nas_remote_backup_path: "/var/backups/raiz-trazabilidad/"
+nas_remote_ssh_key_src: ""
+nas_azure_sync_enabled: false
+nas_azure_storage_account: ""
+nas_azure_sas_token: ""
+nas_azure_container: "respaldos-trazabilidad"
+
+# Contraseñas Samba (inyectadas desde .secrets/coatepec.yml, nunca en Git)
+nas_smb_passwords: {}

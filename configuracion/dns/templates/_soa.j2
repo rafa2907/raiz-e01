@@ -1,0 +1,3 @@
+$TTL 300
+@ IN SOA {{ dns_ns }}. hostmaster.{{ dominio_publico }}. ( {{ (cuerpo | hash('sha1'))[:7] | int(base=16) }} 3600 600 604800 300 )
+@ IN NS {{ dns_ns }}.

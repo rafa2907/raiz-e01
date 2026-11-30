@@ -1,0 +1,8 @@
+---
+- name: Probar rol de almacenamiento en ben-coa-nas01 (BEN-COA)
+  hosts: almacenamiento
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../.secrets/coatepec.yml"
+  roles:
+    - role: almacenamiento

@@ -1,0 +1,40 @@
+# Configuracion Postfix administrada por Ansible (Integrante B - BEN-COA)
+compatibility_level = 3.6
+smtpd_banner = $myhostname ESMTP Grupo Litoral Cafe
+biff = no
+append_dot_mydomain = no
+readme_directory = no
+
+myhostname = {{ mail_public_fqdn }}
+mydomain = {{ mail_domain }}
+myorigin = /etc/mailname
+mydestination = $myhostname, $mydomain, {{ mail_hostname }}.{{ mail_internal_domain }}, localhost.localdomain, localhost
+relayhost =
+mynetworks = {{ mail_trusted_networks | join(' ') }}
+mailbox_size_limit = 0
+recipient_delimiter = +
+inet_interfaces = all
+inet_protocols = ipv4
+
+# Entrega en Maildir compatible con Dovecot
+home_mailbox = Maildir/
+
+# TLS (STARTTLS)
+smtpd_tls_cert_file = {{ mail_tls_cert }}
+smtpd_tls_key_file = {{ mail_tls_key }}
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = yes
+smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+smtp_tls_security_level = may
+
+# Autenticacion SASL delegada a Dovecot
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_sasl_auth_enable = yes
+smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, defer_unauth_destination
+
+# Integracion OpenDKIM (selector {{ mail_dkim_selector }})
+milter_protocol = 6
+milter_default_action = accept
+smtpd_milters = {{ mail_dkim_postfix_milter }}
+non_smtpd_milters = $smtpd_milters

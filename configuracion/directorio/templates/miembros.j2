@@ -1,0 +1,5 @@
+{% set m = [] %}
+{% for p in directorio_personas if grupo in p.grupos and p.estado | default('activo') == 'activo' %}
+{% set _ = m.append('uid=' ~ p.uid ~ ',ou=' ~ p.ou ~ ',ou=personas,' ~ ldap_base) %}
+{% endfor %}
+{{ m | to_json }}

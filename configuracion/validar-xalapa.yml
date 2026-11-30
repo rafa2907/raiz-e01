@@ -1,0 +1,152 @@
+# Evidencia verificable de la sede Xalapa. No cambia nada: solo comprueba.
+- name: Xalapa | validación de DNS, directorio e identidad
+  hosts: xalapa
+  become: true
+  gather_facts: false
+  vars:
+    b: "{{ ldap_base }}"
+    ldaps: "ldaps://{{ fqdn_ldap }}"
+    token_url: "{{ url_sso }}/realms/{{ realm }}/protocol/openid-connect/token"
+    ca: /usr/local/share/ca-certificates/raiz-ca.crt
+  environment:
+    LDAPTLS_CACERT: "{{ ca }}"
+  tasks:
+    - name: DNS | resolución directa de cada nodo
+      ansible.builtin.command: "dig +short @{{ ip_idp }} {{ item.key }}.{{ dominio_interno }} A"
+      register: v_dns
+      changed_when: false
+      failed_when: v_dns.stdout | trim != item.value.ip
+      loop: "{{ nodos | dict2items }}"
+      loop_control: {label: "{{ item.key }} -> {{ item.value.ip }}"}
+
+    - name: DNS | resolución de los alias de LDAP y DNS de Xalapa
+      ansible.builtin.command: "dig +short @{{ ip_idp }} {{ item }}.{{ dominio_interno }} A"
+      register: v_alias
+      changed_when: false
+      failed_when: v_alias.stdout | trim != ip_idp
+      loop: "{{ nodos[inventory_hostname].alias | default([]) }}"
+
+    - name: DNS | resolución inversa del IdP
+      ansible.builtin.command: "dig +short @{{ ip_idp }} -x {{ ip_idp }}"
+      register: v_ptr
+      changed_when: false
+      failed_when: v_ptr.stdout | trim != inventory_hostname ~ '.' ~ dominio_interno ~ '.'
+
+    - name: DNS | el nombre del SSO apunta al IdP dentro de la red
+      ansible.builtin.command: "dig +short @{{ ip_idp }} {{ fqdn_sso }} A"
+      register: v_sso
+      changed_when: false
+      failed_when: v_sso.stdout | trim != ip_idp
+
+    - name: TLS | comprobar cadena y nombre del certificado de cada servicio
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - "{{ item.host }}:{{ item.port }}"
+          - -servername
+          - "{{ item.host }}"
+          - -verify_hostname
+          - "{{ item.host }}"
+          - -verify_return_error
+          - -CAfile
+          - "{{ ca }}"
+        stdin: ""
+      changed_when: false
+      loop:
+        - {host: "{{ fqdn_ldap }}", port: 636}
+        - {host: "{{ fqdn_sso }}", port: 443}
+      loop_control:
+        label: "{{ item.host }}:{{ item.port }}"
+
+    - name: LDAP | la cuenta de servicio lee el árbol por LDAPS y ve memberOf
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import sys
+            import ldap
+
+            uri, bind_dn, base = sys.argv[1:]
+            ldap.set_option(ldap.OPT_X_TLS_CACERTFILE, "{{ ca }}")
+            ldap.set_option(ldap.OPT_X_TLS_REQUIRE_CERT, ldap.OPT_X_TLS_DEMAND)
+            conn = ldap.initialize(uri)
+            conn.set_option(ldap.OPT_NETWORK_TIMEOUT, 10)
+            try:
+                conn.simple_bind_s(bind_dn, sys.stdin.read())
+                users = conn.search_ext_s(
+                    base, ldap.SCOPE_SUBTREE, "(uid=uprueba)", ["memberOf"], timeout=10
+                )
+                expected = b"cn=calidad-exportacion,ou=grupos,{{ b }}"
+                assert any(expected in attrs.get("memberOf", []) for _, attrs in users)
+            finally:
+                conn.unbind_s()
+          - "{{ ldaps }}"
+          - "uid=svc-keycloak,ou=servicios,{{ b }}"
+          - "ou=personas,{{ b }}"
+        stdin: "{{ vault_ldap_svc.keycloak }}"
+        stdin_add_newline: false
+      changed_when: false
+      no_log: true
+
+    - name: LDAP | el acceso anónimo no devuelve entradas del directorio
+      ansible.builtin.command: "ldapsearch -LLL -x -H {{ ldaps }} -b {{ b }} (uid=rsolis) dn"
+      register: v_anon
+      changed_when: false
+      failed_when: v_anon.rc not in [0, 32, 48, 50] or v_anon.stdout is search('(?m)^dn:')
+
+    - name: LDAP | el servidor exige cifrado para bind simple en el puerto 389
+      ansible.builtin.command:
+        argv:
+          - ldapwhoami
+          - -x
+          - -H
+          - "ldap://{{ ip_idp }}"
+          - -D
+          - "uid=svc-keycloak,ou=servicios,{{ b }}"
+          - -w
+          - marcador-publico-no-valido
+      register: v_claro
+      changed_when: false
+      failed_when: v_claro.rc not in [8, 13]
+
+    - name: OIDC | documento de descubrimiento con emisor correcto
+      ansible.builtin.uri:
+        url: "{{ url_sso }}/realms/{{ realm }}/.well-known/openid-configuration"
+        ca_path: "{{ ca }}"
+      register: v_oidc
+      failed_when: v_oidc.json.issuer != url_sso ~ '/realms/' ~ realm
+
+    - name: SSO | el usuario de prueba (creado en LDAP por código) obtiene token en Keycloak
+      ansible.builtin.uri:
+        url: "{{ token_url }}"
+        method: POST
+        body_format: form-urlencoded
+        body: {grant_type: password, client_id: validacion-raiz, scope: openid,
+               username: uprueba, password: "{{ vault_usuarios_clave_inicial }}"}
+        ca_path: "{{ ca }}"
+      register: v_tok
+      no_log: true
+
+    - name: SSO | el token trae identidad y grupos del directorio
+      vars:
+        carga: "{{ ((v_tok.json.access_token.split('.')[1] | replace('-', '+') | replace('_', '/')) ~ '==') | b64decode | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - carga.preferred_username == 'uprueba'
+          - carga.email == 'uprueba@' ~ dominio_publico
+          - "'calidad-exportacion' in carga.groups"
+        success_msg: "uprueba autenticado; grupos: {{ carga.groups }}"
+
+    - name: MFA | una cuenta administrativa NO puede entrar solo con contraseña
+      ansible.builtin.uri:
+        url: "{{ token_url }}"
+        method: POST
+        body_format: form-urlencoded
+        body: {grant_type: password, client_id: validacion-raiz, scope: openid,
+               username: rsolis, password: "{{ vault_usuarios_clave_inicial }}"}
+        ca_path: "{{ ca }}"
+        status_code: [400, 401, 403]
+      no_log: true

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source /etc/raiz/nas-backup.env
+mkdir -p "${BACKUP_DIR}"
+
+verify_checksum() {
+  local gz_file="$1"
+  local sha_file="${gz_file}.sha256"
+  if [[ ! -f "${sha_file}" ]]; then
+    echo "ERROR: No existe archivo de checksum ${sha_file}" >&2
+    return 1
+  fi
+  local expected actual
+  expected="$(awk '{print $1}' "${sha_file}")"
+  actual="$(sha256sum "${gz_file}" | awk '{print $1}')"
+  if [[ "${expected}" != "${actual}" ]]; then
+    echo "ERROR: Checksum invalido para ${gz_file} (esperado=${expected}, real=${actual})" >&2
+    return 1
+  fi
+  echo "CHECKSUM_OK: $(basename "${gz_file}")"
+}
+
+if [[ "${1:-}" == "--local-sample" ]]; then
+  TS="$(date -u +%Y%m%d_%H%M%S)"
+  SAMPLE_FILE="${BACKUP_DIR}/trazabilidad_${TS}.sql.gz"
+  cat <<'SQL' | gzip -c > "${SAMPLE_FILE}"
+CREATE TABLE IF NOT EXISTS lotes (
+  id SERIAL PRIMARY KEY,
+  codigo VARCHAR(40) NOT NULL,
+  planta VARCHAR(20) NOT NULL,
+  humedad NUMERIC(4,2) NOT NULL,
+  catacion NUMERIC(4,2) NOT NULL
+);
+INSERT INTO lotes (codigo, planta, humedad, catacion) VALUES
+  ('LOTE-COA-2026-001', 'BEN-COA', 11.40, 86.50),
+  ('LOTE-COR-2026-002', 'BEN-COR', 11.10, 88.00);
+SQL
+  sha256sum "${SAMPLE_FILE}" > "${SAMPLE_FILE}.sha256"
+  chown svc-respaldos:ti "${SAMPLE_FILE}" "${SAMPLE_FILE}.sha256"
+  chmod 660 "${SAMPLE_FILE}" "${SAMPLE_FILE}.sha256"
+  echo "Respaldo de prueba generado en ${SAMPLE_FILE}"
+  exit 0
+fi
+
+if [[ "${1:-}" == "--restore-test" ]]; then
+  LATEST="$(ls -1t "${BACKUP_DIR}"/trazabilidad_*.sql.gz 2>/dev/null | head -n 1 || true)"
+  if [[ -z "${LATEST}" ]]; then
+    echo "ERROR: No hay respaldos en ${BACKUP_DIR}. Ejecuta sincronizacion o --local-sample primero." >&2
+    exit 1
+  fi
+  verify_checksum "${LATEST}"
+  DB_TMP="trazabilidad_restore_check"
+  su - postgres -c "psql -d postgres -c 'DROP DATABASE IF EXISTS ${DB_TMP};'" >/dev/null
+  su - postgres -c "psql -d postgres -c 'CREATE DATABASE ${DB_TMP};'" >/dev/null
+  gzip -dc "${LATEST}" | su - postgres -c "psql -v ON_ERROR_STOP=1 -d ${DB_TMP}" >/dev/null
+  COUNT="$(su - postgres -c "psql -d ${DB_TMP} -tAc 'SELECT COUNT(*) FROM lotes;'")"
+  su - postgres -c "psql -d postgres -c 'DROP DATABASE IF EXISTS ${DB_TMP};'" >/dev/null
+  echo "RESTORE_TEST_OK: archivo=$(basename "${LATEST}") lotes_recuperados=${COUNT}"
+  exit 0
+fi
+
+if [[ "${REMOTE_BACKUP_ENABLED}" == "true" ]]; then
+  rsync -avz --include='trazabilidad_*.sql.gz*' --exclude='*' \
+    -e "ssh -i ${REMOTE_SSH_KEY} -o StrictHostKeyChecking=no" \
+    "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PATH}" "${BACKUP_DIR}/"
+fi
+
+for f in "${BACKUP_DIR}"/trazabilidad_*.sql.gz; do
+  [[ -e "$f" ]] || continue
+  verify_checksum "$f"
+done
+
+if [[ "${AZURE_SYNC_ENABLED}" == "true" && -n "${AZURE_ACCOUNT}" && -n "${AZURE_SAS_TOKEN}" ]]; then
+  rclone copy "${BACKUP_DIR}" ":azureblob,account=${AZURE_ACCOUNT},sas_url=${AZURE_SAS_TOKEN}:${AZURE_CONTAINER}" \
+    --include "trazabilidad_*.sql.gz*"
+  echo "AZURE_SYNC_OK: contenedor=${AZURE_CONTAINER}"
+fi
+
+find "${BACKUP_DIR}" -name "trazabilidad_*.sql.gz*" -mtime "+${RETENTION_DAYS}" -delete
+echo "SYNC_COMPLETADO: $(date -u +%Y-%m-%dT%H:%M:%SZ)"

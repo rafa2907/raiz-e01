@@ -1,0 +1,28 @@
+---
+- name: Configurar servidor de correo en ben-coa-mail01 (Integrante B)
+  hosts: correo
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Comprobar si existen secretos locales de Coatepec
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../.secrets/coatepec.yml"
+      delegate_to: localhost
+      become: false
+      register: coatepec_secrets_file
+
+    - name: Cargar secretos locales de Coatepec si están presentes
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../.secrets/coatepec.yml"
+      when: coatepec_secrets_file.stat.exists
+      no_log: true
+
+    - name: Esperar disponibilidad de SSH en ben-coa-mail01
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        timeout: 180
+
+    - name: Recolectar hechos del nodo de correo
+      ansible.builtin.setup:
+  roles:
+    - role: correo

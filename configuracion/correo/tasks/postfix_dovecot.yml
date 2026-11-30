@@ -1,0 +1,45 @@
+---
+- name: Desplegar configuración principal de Postfix (/etc/postfix/main.cf)
+  ansible.builtin.template:
+    src: main.cf.j2
+    dest: /etc/postfix/main.cf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar postfix
+
+- name: Habilitar servicio submission (puerto 587 STARTTLS + SASL) en master.cf
+  ansible.builtin.blockinfile:
+    path: /etc/postfix/master.cf
+    marker: "# {mark} ANSIBLE MANAGED SUBMISSION 587"
+    mode: "0644"
+    block: |
+      submission inet n       -       y       -       -       smtpd
+        -o syslog_name=postfix/submission
+        -o smtpd_tls_security_level=encrypt
+        -o smtpd_sasl_auth_enable=yes
+        -o smtpd_sasl_type=dovecot
+        -o smtpd_sasl_path=private/auth
+        -o smtpd_reject_unlisted_recipient=no
+        -o smtpd_recipient_restrictions=permit_sasl_authenticated,reject
+        -o milter_macro_daemon_name=ORIGINATING
+  notify: Reiniciar postfix
+
+- name: Desplegar configuración de Dovecot 2.4 (/etc/dovecot/dovecot.conf)
+  ansible.builtin.template:
+    src: dovecot.conf.j2
+    dest: /etc/dovecot/dovecot.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "doveconf -c %s"
+  notify: Reiniciar dovecot
+
+- name: Asegurar servicios Postfix y Dovecot habilitados y activos
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - dovecot
+    - postfix

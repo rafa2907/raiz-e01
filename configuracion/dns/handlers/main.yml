@@ -1,0 +1,5 @@
+- name: Recargar BIND
+  ansible.builtin.service:
+    name: named
+    state: reloaded
+  when: gestionar_servicios

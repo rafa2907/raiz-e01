@@ -1,0 +1,29 @@
+---
+- name: Configurar nombre de host del nodo NAS
+  ansible.builtin.hostname:
+    name: "{{ nas_hostname }}"
+  tags: [almacenamiento, base]
+
+- name: Configurar arreglo RAID 5 y sistema de archivos XFS
+  ansible.builtin.import_tasks: raid5.yml
+  tags: [almacenamiento, raid]
+
+- name: Configurar usuarios, grupos, permisos ACL y cuotas por área
+  ansible.builtin.import_tasks: permisos_cuotas.yml
+  tags: [almacenamiento, permisos, cuotas]
+
+- name: Configurar servidor Samba (SMB >= 2.1)
+  ansible.builtin.import_tasks: samba.yml
+  tags: [almacenamiento, samba]
+
+- name: Configurar servidor NFSv4
+  ansible.builtin.import_tasks: nfs.yml
+  tags: [almacenamiento, nfs]
+
+- name: Configurar automatización de respaldos y prueba de restauración
+  ansible.builtin.import_tasks: respaldos.yml
+  tags: [almacenamiento, respaldos]
+
+- name: Validar servicios de almacenamiento
+  ansible.builtin.import_tasks: validacion.yml
+  tags: [almacenamiento, validacion]

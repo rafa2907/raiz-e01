@@ -1,0 +1,29 @@
+# Destruye SOLO el proveedor de identidad (contenedores y base). Ensayo del simulacro.
+- name: Xalapa | destruir Keycloak y su base de datos
+  hosts: xalapa
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Confirmar que el inventario apunta al puerto local de la copia
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'CONFIRMAR_BORRADO_IDP') == 'SI'
+          - hostvars[inventory_hostname].ansible_host == '127.0.0.1'
+          - hostvars[inventory_hostname].ansible_port | int == lookup('env', 'XAL_SSH_PORT') | int
+          - hostvars[inventory_hostname].ansible_port | int not in [0, 2211]
+      delegate_to: localhost
+      become: false
+
+    - name: Corroborar UUID, red y reenvío de la copia antes de conectar
+      ansible.builtin.command:
+        argv: ["{{ playbook_dir }}/../aprovisionamiento/lab/xalapa-vm.sh", verificar-aislada]
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+  tasks:
+    - name: Bajar contenedores y borrar volúmenes
+      ansible.builtin.shell: "(docker compose -f compose.yml down -v || docker-compose -f compose.yml down -v)"
+      args:
+        chdir: /opt/raiz/identidad
+        removes: /opt/raiz/identidad/compose.yml

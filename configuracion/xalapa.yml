@@ -1,0 +1,10 @@
+# Sede HQ-XAL (Integrante A): DNS interno, directorio e identidad.
+- name: Xalapa | DNS, OpenLDAP y Keycloak
+  hosts: xalapa
+  become: true
+  roles:
+    - {role: base, tags: [base]}
+    - {role: dns, tags: [dns]}
+    - {role: directorio, tags: [directorio]}
+    - {role: docker, tags: [identidad]}
+    - {role: identidad, tags: [identidad]}

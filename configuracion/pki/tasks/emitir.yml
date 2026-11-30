@@ -1,0 +1,34 @@
+# Uso desde cualquier rol:
+#   include_role: {name: pki, tasks_from: emitir}
+#   vars: {pki_nombre: ldap, pki_sans: ["DNS:x", "IP:y"]}
+# Resultado: {{ pki_dir }}/<pki_nombre>.key y .crt en el nodo de control.
+- name: PKI | emitir {{ pki_nombre }}
+  delegate_to: localhost
+  become: false
+  block:
+    - name: PKI | llave de {{ pki_nombre }}
+      community.crypto.openssl_privatekey:
+        path: "{{ pki_dir }}/{{ pki_nombre }}.key"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+
+    - name: PKI | CSR de {{ pki_nombre }}
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ pki_dir }}/{{ pki_nombre }}.key"
+        common_name: "{{ pki_sans[0] | regex_replace('^(DNS|IP):', '') }}"
+        subject_alt_name: "{{ pki_sans }}"
+        key_usage: [digitalSignature]
+        extended_key_usage: [serverAuth]
+      register: pki_csr
+      changed_when: false
+
+    - name: PKI | certificado de {{ pki_nombre }}
+      community.crypto.x509_certificate:
+        path: "{{ pki_dir }}/{{ pki_nombre }}.crt"
+        csr_content: "{{ pki_csr.csr }}"
+        provider: ownca
+        ownca_path: "{{ pki_dir }}/ca.crt"
+        ownca_privatekey_path: "{{ pki_dir }}/ca.key"
+        ownca_not_after: "+{{ pki_dias_cert }}d"
+        mode: "0644"

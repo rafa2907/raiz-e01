@@ -1,0 +1,22 @@
+# Evidencia revisada · Parte A · Xalapa e01
+
+28 de noviembre de 2026, hora de Ciudad de México.
+
+| Hito | Captura |
+|---|---|
+| Registro y arranque | [Inventario de VirtualBox](04-inventario.png), [consola del IdP](02-arranque-idp.png), [consola del cliente](03-arranque-cliente.png) |
+| Hostname, red y SSH | [Sesión nueva de administración](05-idp-red-ssh.png) |
+| OpenLDAP | [DNS y TLS desde el cliente](06-dns-ldaps.png), [bind y políticas](15-ldap-cliente.png), [ciclo de vida](16-ciclo-ldap.png) |
+| Automatización | [Recap de la VM limpia y dos comprobaciones consecutivas](07-idempotencia.png) |
+| Federación | [Lectura por API de la federación y grupos](14-federacion-grupos.png) |
+| MFA | [Reto TOTP con campo vacío](08-mfa-reto.png), [sesión de administración](09-mfa-acceso.png) |
+| Clientes OIDC | [Portal de laboratorio](10-oidc-portal-lab.png), [panel de laboratorio](11-oidc-panel-lab.png) |
+
+El conjunto completo y las salidas con los códigos de retorno se conservan en
+`~/Evidencias/raiz-xalapa/2026-11-28_20-03-49/` en el Acer. Las capturas de navegador muestran únicamente el contenido de las páginas y se revisaron antes de incorporarlas.
+
+## Recuperación
+
+- [Reinicio y 23 s hasta el primer acceso válido](18-recuperacion-rto.png)
+- [Reto TOTP en la copia](12-recuperacion-reto.png) y [consola después del acceso](13-recuperacion-acceso.png)
+- [Restauración del respaldo PostgreSQL en otra base](19-restauracion-pg.png)

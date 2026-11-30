@@ -1,0 +1,7 @@
+# Punto de entrada de configuración de TODAS las sedes (lo invoca `make crear`).
+# Xalapa va primero: DNS e identidad son dependencia del resto.
+- ansible.builtin.import_playbook: xalapa.yml
+- ansible.builtin.import_playbook: validar-xalapa.yml
+# - ansible.builtin.import_playbook: coatepec.yml   # Integrante B
+# - ansible.builtin.import_playbook: cordoba.yml    # Integrante C
+# - ansible.builtin.import_playbook: nube.yml       # Integrante D
