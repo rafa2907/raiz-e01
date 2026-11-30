@@ -1,12 +1,23 @@
----
-zabbix_server_ip: "10.10.1.20"
-zabbix_server_hostname: "hq-xal-mon01"
+zabbix_server_ip: 10.10.1.20
+zabbix_server_hostname: hq-xal-mon01
+zabbix_db_name: zabbix
+zabbix_db_user: zabbix
+zabbix_smtp_server: ben-coa-mail01
+zabbix_smtp_port: 25
+zabbix_alert_email_from: monitoreo@litoralcafe.mx
 zabbix_monitored_hosts:
-  - name: "nube-app01"
-    ip: "10.10.240.1"
-    port: 10050
-    group: "RAIZ-Nube"
-  - name: "ben-cor-dc01"
-    ip: "10.10.30.10"
-    port: 10050
-    group: "RAIZ-Laboratorio"
+- name: nube-app01
+  ip: 10.10.240.1
+  port: 10050
+  os_type: linux
+  group: RAIZ-Nube
+- name: ben-cor-dc01
+  ip: 10.10.30.10
+  port: 10050
+  os_type: windows
+  group: RAIZ-Cordoba
+- name: ben-hua-srv01
+  ip: 10.10.30.20
+  port: 10050
+  os_type: linux
+  group: RAIZ-Huatusco

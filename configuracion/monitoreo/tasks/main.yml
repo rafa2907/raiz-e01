@@ -1,27 +1,106 @@
----
-- name: Instalar paquetes de Zabbix Server y Agente en Debian
+- name: Instalar paquetes de PostgreSQL, Zabbix Server, Frontend y Agente 2
   ansible.builtin.apt:
     name:
-      - zabbix-server-pgsql
-      - zabbix-frontend-php
-      - zabbix-apache-conf
-      - zabbix-sql-scripts
-      - zabbix-agent2
+    - postgresql
+    - python3-psycopg2
+    - zabbix-server-pgsql
+    - zabbix-frontend-php
+    - zabbix-apache-conf
+    - zabbix-sql-scripts
+    - zabbix-agent2
     state: present
     update_cache: true
-
-- name: Asegurar que zabbix-agent2 este activo y habilitado
+- name: Asegurar que PostgreSQL este activo y habilitado
   ansible.builtin.service:
-    name: zabbix-agent2
+    name: postgresql
     state: started
     enabled: true
-
-- name: Registrar mapa de hosts monitoreados por Zabbix
+- name: Crear usuario y base de datos zabbix en PostgreSQL
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: '{{ zabbix_db_name }}'
+    encoding: UTF8
+    lc_collate: C.UTF-8
+    lc_ctype: C.UTF-8
+    template: template0
+- name: Configurar Zabbix Server para apuntar a PostgreSQL
+  ansible.builtin.lineinfile:
+    path: /etc/zabbix/zabbix_server.conf
+    regexp: ^{{ item.key }}=
+    line: '{{ item.key }}={{ item.value }}'
+  loop:
+  - key: DBHost
+    value: localhost
+  - key: DBName
+    value: '{{ zabbix_db_name }}'
+  - key: DBUser
+    value: '{{ zabbix_db_user }}'
+  - key: ListenIP
+    value: '{{ zabbix_server_ip }}'
+  notify: Reiniciar zabbix-server
+- name: Configurar parametros del agente Zabbix 2
+  ansible.builtin.lineinfile:
+    path: /etc/zabbix/zabbix_agent2.conf
+    regexp: ^{{ item.key }}=
+    line: '{{ item.key }}={{ item.value }}'
+  loop:
+  - key: Server
+    value: '{{ zabbix_server_ip }}'
+  - key: ServerActive
+    value: '{{ zabbix_server_ip }}'
+  - key: Hostname
+    value: '{{ inventory_hostname }}'
+  notify: Reiniciar zabbix-agent2
+- name: Registrar definicion de hosts Linux, Windows y nube para alta en Zabbix
   ansible.builtin.copy:
-    dest: /etc/zabbix/hosts_raiz.txt
-    mode: "0644"
-    content: |
-      # Hosts registrados en Zabbix Server ({{ zabbix_server_hostname }} - {{ zabbix_server_ip }})
-      {% for h in zabbix_monitored_hosts %}
-      {{ h.name }} -> {{ h.ip }}:{{ h.port }} [{{ h.group }}]
-      {% endfor %}
+    dest: /etc/zabbix/hosts_raiz.json
+    mode: '0640'
+    content: '{{ zabbix_monitored_hosts | to_nice_json }}
+
+      '
+- name: Registrar parametros de alertas por correo SMTP
+  ansible.builtin.copy:
+    dest: /etc/zabbix/alertas_correo.conf
+    mode: '0640'
+    content: 'SMTP_SERVER={{ zabbix_smtp_server }}
+
+      SMTP_PORT={{ zabbix_smtp_port }}
+
+      ALERT_FROM={{ zabbix_alert_email_from }}
+
+      '
+- name: Registrar hosts en Zabbix Server via API JSON-RPC si hay token
+  ansible.builtin.uri:
+    url: http://{{ zabbix_server_ip }}/zabbix/api_jsonrpc.php
+    method: POST
+    body_format: json
+    body:
+      jsonrpc: '2.0'
+      method: host.create
+      params:
+        host: '{{ item.name }}'
+        interfaces:
+        - type: 1
+          main: 1
+          useip: 1
+          ip: '{{ item.ip }}'
+          dns: ''
+          port: '{{ item.port }}'
+        groups:
+        - groupid: '2'
+      auth: '{{ zabbix_api_token | default("") }}'
+      id: 1
+  loop: '{{ zabbix_monitored_hosts }}'
+  when: zabbix_api_token is defined and zabbix_api_token | length > 0
+  register: zabbix_host_reg
+  failed_when: false
+- name: Instalar script de validacion y recuperacion automatica
+  ansible.builtin.copy:
+    dest: /usr/local/bin/validar_recuperar_monitoreo.sh
+    mode: '0755'
+    content: "#!/usr/bin/env bash\nset -euo pipefail\nfor svc in postgresql zabbix-server\
+      \ zabbix-agent2; do\n  if systemctl is-active --quiet \"$svc\"; then\n    echo\
+      \ \"OK: $svc activo\"\n  else\n    echo \"ALERTA: $svc caido, intentando recuperar...\"\
+      \n    systemctl restart \"$svc\" && echo \"RECUPERADO: $svc\" || echo \"FALLO:\
+      \ $svc\"\n  fi\ndone\n"
