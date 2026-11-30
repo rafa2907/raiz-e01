@@ -1,0 +1,12 @@
+---
+zabbix_server_ip: "10.10.1.20"
+zabbix_server_hostname: "hq-xal-mon01"
+zabbix_monitored_hosts:
+  - name: "nube-app01"
+    ip: "10.10.240.1"
+    port: 10050
+    group: "RAIZ-Nube"
+  - name: "ben-cor-dc01"
+    ip: "10.10.30.10"
+    port: 10050
+    group: "RAIZ-Laboratorio"

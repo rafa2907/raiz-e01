@@ -1,0 +1,27 @@
+---
+- name: Instalar paquetes de Zabbix Server y Agente en Debian
+  ansible.builtin.apt:
+    name:
+      - zabbix-server-pgsql
+      - zabbix-frontend-php
+      - zabbix-apache-conf
+      - zabbix-sql-scripts
+      - zabbix-agent2
+    state: present
+    update_cache: true
+
+- name: Asegurar que zabbix-agent2 este activo y habilitado
+  ansible.builtin.service:
+    name: zabbix-agent2
+    state: started
+    enabled: true
+
+- name: Registrar mapa de hosts monitoreados por Zabbix
+  ansible.builtin.copy:
+    dest: /etc/zabbix/hosts_raiz.txt
+    mode: "0644"
+    content: |
+      # Hosts registrados en Zabbix Server ({{ zabbix_server_hostname }} - {{ zabbix_server_ip }})
+      {% for h in zabbix_monitored_hosts %}
+      {{ h.name }} -> {{ h.ip }}:{{ h.port }} [{{ h.group }}]
+      {% endfor %}
