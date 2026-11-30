@@ -1,5 +1,6 @@
 ---
-# Playbook maestro del equipo RAÍZ
+# Playbook maestro del equipo RAÍZ (Coatepec, Córdoba/Huatusco y Nube)
+# Nota: HQ-XAL (Integrante A) se ejecuta con su bóveda e inventario en configuracion/sitio.yml (`make xalapa` / `make crear`).
 - name: Configurar sede NUBE (Integrante D)
   ansible.builtin.import_playbook: nube.yml
   tags: [nube, portal]
@@ -12,6 +13,6 @@
   ansible.builtin.import_playbook: correo.yml
   tags: [correo, coatepec]
 
-# Espacios preparados para Integrantes A y C:
-# - import_playbook: directorio.yml   # tags: [directorio]
-# - import_playbook: monitoreo.yml    # tags: [monitoreo]
+- name: Configurar monitoreo Zabbix (Integrante C)
+  ansible.builtin.import_playbook: monitoreo.yml
+  tags: [monitoreo, cordoba]

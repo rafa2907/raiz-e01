@@ -10,7 +10,7 @@ PORTAL_DIR := contenedores/portal
 
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
         nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy \
-        up destroy audit-secrets
+        up destroy audit-secrets check-all
 
 help: ## Muestra los comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -111,5 +111,16 @@ destroy: nube-destroy ## Punto de entrada único: destruye la infraestructura en
 
 audit-secrets: ## Verifica que no existan secretos en Git ni en su historial
 	@bash pruebas/auditar_secretos.sh
+
+check-all: audit-secrets ## Valida OpenTofu, sintaxis Ansible de las 4 sedes y scripts Bash
+	@$(WITH_TOOLING) \
+	tofu -chdir=$(TF_DIR) init -backend=false >/dev/null && \
+	tofu -chdir=$(TF_DIR) validate && \
+	ANSIBLE_CONFIG=ansible.cfg ansible-playbook --syntax-check configuracion/sitio.yml configuracion/destruir-idp.yml && \
+	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook -i configuracion/inventarios/ejemplo_hosts.ini --syntax-check configuracion/site.yml configuracion/nube.yml configuracion/almacenamiento.yml configuracion/correo.yml configuracion/monitoreo.yml && \
+	for s in aprovisionamiento/lab/*.sh aprovisionamiento/laboratorio/scripts/*.sh pruebas/*.sh scripts/*.sh; do \
+	  bash -n "$$s"; \
+	done && \
+	echo "CHECK_ALL_OK"
 
 include aprovisionamiento/lab/Makefile.xalapa
