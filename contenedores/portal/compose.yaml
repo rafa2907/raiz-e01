@@ -38,7 +38,16 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-portal-trazabilidad}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      OIDC_CA_BUNDLE: /app/certs/ca.crt
+      OIDC_TIENDA_CLIENT_ID: ${OIDC_TIENDA_CLIENT_ID:-tienda}
+      OIDC_TIENDA_CLIENT_SECRET: ${OIDC_TIENDA_CLIENT_SECRET:-}
+      OIDC_TIENDA_REDIRECT_URI: ${OIDC_TIENDA_REDIRECT_URI:-}
       OIDC_DEMO_FALLBACK: ${OIDC_DEMO_FALLBACK:-true}
+    volumes:
+      - ./certs:/app/certs:ro
+    extra_hosts:
+      - "sso.litoralcafe.mx:${SSO_INTERNAL_IP:-10.10.1.11}"
+      - "hq-xal-idp01.int.litoralcafe.mx:${SSO_INTERNAL_IP:-10.10.1.11}"
     networks:
       - backend_net
       - frontend_net
