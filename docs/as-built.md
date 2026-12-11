@@ -1,6 +1,6 @@
 # Ficha Técnica As-Built — Proyecto RAÍZ (Sede NUBE)
 
-Actualizado automáticamente desde OpenTofu el `2026-11-28 03:33 UTC`.
+Actualizado automáticamente desde OpenTofu el `2026-12-11 06:52 UTC`.
 
 ## 1. Recursos aprovisionados en Azure
 
@@ -9,11 +9,11 @@ Actualizado automáticamente desde OpenTofu el `2026-11-28 03:33 UTC`.
 | **Grupo de recursos** | `raiz-e01-nube-rg` |
 | **Región** | `northcentralus` |
 | **VM / Hostname** | `raiz-e01-nube-app01` (`nube-app01`) |
-| **IP Pública** | `52.237.174.120` |
+| **IP Pública** | `130.131.41.199` |
 | **IP Privada (VNet 10.20.0.0/16)** | `10.20.1.10` |
-| **URL Pública HTTPS** | https://trazabilidad.52-237-174-120.sslip.io |
+| **URL Pública HTTPS** | https://trazabilidad.130-131-41-199.sslip.io |
 | **FQDN Azure** | `raiz-e01-nube-2df1e4a0.northcentralus.cloudapp.azure.com` |
-| **Endpoint WireGuard** | `52.237.174.120:51820` |
+| **Endpoint WireGuard** | `130.131.41.199:51820` |
 | **IP Túnel Nube / Lab** | `10.10.240.1` / `10.10.240.2` |
 | **Storage Account (Respaldos)** | `raize01nube2df1e4a0` |
 | **Contenedor Blob** | `respaldos-trazabilidad` |
