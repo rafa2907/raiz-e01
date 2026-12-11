@@ -1,0 +1,59 @@
+[sudo] contraseña para orison: 
+Seleccionando el paquete libevent-core-2.1-7t64:amd64 previamente no seleccionado.
+(Leyendo la base de datos ... (Leyendo la base de datos ... 5%(Leyendo la base de datos ... 10%(Leyendo la base de datos ... 15%(Leyendo la base de datos ... 20%(Leyendo la base de datos ... 25%(Leyendo la base de datos ... 30%(Leyendo la base de datos ... 35%(Leyendo la base de datos ... 40%(Leyendo la base de datos ... 45%(Leyendo la base de datos ... 50%(Leyendo la base de datos ... 55%(Leyendo la base de datos ... 60%(Leyendo la base de datos ... 65%(Leyendo la base de datos ... 70%(Leyendo la base de datos ... 75%(Leyendo la base de datos ... 80%(Leyendo la base de datos ... 85%(Leyendo la base de datos ... 90%(Leyendo la base de datos ... 95%(Leyendo la base de datos ... 100%(Leyendo la base de datos ... 32032 ficheros o directorios instalados actualmente.)
+Preparando para desempaquetar .../libevent-core-2.1-7t64_2.1.13-stable-1~deb13u1_amd64.deb ...
+Desempaquetando libevent-core-2.1-7t64:amd64 (2.1.13-stable-1~deb13u1) ...
+Seleccionando el paquete libnfsidmap1:amd64 previamente no seleccionado.
+Preparando para desempaquetar .../libnfsidmap1_1%3a2.8.3-1_amd64.deb ...
+Desempaquetando libnfsidmap1:amd64 (1:2.8.3-1) ...
+Seleccionando el paquete rpcbind previamente no seleccionado.
+Preparando para desempaquetar .../rpcbind_1.2.7-1_amd64.deb ...
+Desempaquetando rpcbind (1.2.7-1) ...
+Seleccionando el paquete keyutils previamente no seleccionado.
+Preparando para desempaquetar .../keyutils_1.6.3-6_amd64.deb ...
+Desempaquetando keyutils (1.6.3-6) ...
+Seleccionando el paquete nfs-common previamente no seleccionado.
+Preparando para desempaquetar .../nfs-common_1%3a2.8.3-1_amd64.deb ...
+Añadiendo `desviación de /lib/systemd/system/nfs-blkmap.service a /lib/systemd/system/nfs-blkmap.service.usr-is-merged por nfs-common'
+Desempaquetando nfs-common (1:2.8.3-1) ...
+Configurando libnfsidmap1:amd64 (1:2.8.3-1) ...
+Configurando rpcbind (1.2.7-1) ...
+Created symlink '/etc/systemd/system/multi-user.target.wants/rpcbind.service' → '/usr/lib/systemd/system/rpcbind.service'.
+Created symlink '/etc/systemd/system/sockets.target.wants/rpcbind.socket' → '/usr/lib/systemd/system/rpcbind.socket'.
+Configurando keyutils (1.6.3-6) ...
+Configurando libevent-core-2.1-7t64:amd64 (2.1.13-stable-1~deb13u1) ...
+Configurando nfs-common (1:2.8.3-1) ...
+Eliminando `desviación de /lib/systemd/system/nfs-blkmap.service a /lib/systemd/system/nfs-blkmap.service.usr-is-merged por nfs-common'
+Creating config file /etc/idmapd.conf with new version
+Creating config file /etc/nfs.conf with new version
+Created symlink '/etc/systemd/system/nfs-client.target.wants/nfs-blkmap.service' → '/usr/lib/systemd/system/nfs-blkmap.service'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/nfs-client.target' → '/usr/lib/systemd/system/nfs-client.target'.
+Created symlink '/etc/systemd/system/remote-fs.target.wants/nfs-client.target' → '/usr/lib/systemd/system/nfs-client.target'.
+auth-rpcgss-module.service is a disabled or a static unit, not starting it.
+nfs-idmapd.service is a disabled or a static unit, not starting it.
+nfs-utils.service is a disabled or a static unit, not starting it.
+proc-fs-nfsd.mount is a disabled or a static unit, not starting it.
+rpc-gssd.service is a disabled or a static unit, not starting it.
+rpc-statd-notify.service is a disabled or a static unit, not starting it.
+rpc-statd.service is a disabled or a static unit, not starting it.
+rpc-svcgssd.service is a disabled or a static unit, not starting it.
+Procesando disparadores para man-db (2.13.1-1) ...
+Procesando disparadores para libc-bin (2.41-12+deb13u4) ...
+=== MONTAJE NFSV4 ACTIVO ===
+TARGET SOURCE  FSTYPE OPTIONS
+/mnt/nas-evidencias
+       192.168.122.32:/srv/nas/evidencias
+               nfs4   rw,relatime,vers=4.2,rsize=262144,wsize=262144,namlen=2
+total 4
+drwxr-xr-x  5 root root              53 nov 28 17:10 .
+drwxr-xr-x  3 root root            4096 nov 29 16:19 ..
+drwxrws---+ 2 root planta-xalapa      6 nov 29 14:54 coatepec
+drwxrws---+ 2 root planta-huatusco    6 nov 28 17:10 cordoba
+drwxrws---+ 2 root planta-coatepec    6 nov 28 17:10 huatusco
+=== PRUEBA DE ESCRITURA Y LECTURA ===
+uid=10002(imendoza) gid=1004(planta-coatepec) grupos=1004(planta-coatepec)
+uid=10006(lcampos) gid=1002(calidad-exportacion) grupos=1002(calidad-exportacion)
+NFSV4_WRITE_IMENDOZA=OK
+prueba_nfsv4
+NFSV4_RO_LCAMPOS=OK (escritura denegada)
+NFSV4_TEST_COMPLETADO

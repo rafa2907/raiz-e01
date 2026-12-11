@@ -1,0 +1,27 @@
+[sudo] contraseña para orison: 
+=== [1/4] Estado inicial sano y archivo testigo ===
+Personalities : [raid6] [raid5] [raid4] [raid0] [raid1] [raid10] 
+md0 : active raid5 vdc[1] vdd[3] vdb[0]
+      8378368 blocks super 1.2 level 5, 512k chunk, algorithm 2 [3/3] [UUU]
+      
+unused devices: <none>
+SHA256_ORIGINAL=766301233aed2a95414ce7fcca29a8232d3a6c5de1528313deee225e628a77d9
+=== [2/4] Simulando falla y retiro de /dev/vdd ===
+mdadm: hot removed /dev/vdd from /dev/md0
+Personalities : [raid6] [raid5] [raid4] [raid0] [raid1] [raid10] 
+md0 : active raid5 vdc[1] vdb[0]
+      8378368 blocks super 1.2 level 5, 512k chunk, algorithm 2 [3/2] [UU_]
+      
+unused devices: <none>
+=== [3/4] Verificando lectura intacta en modo degradado [UU_] ===
+SHA256_DEGRADADO=766301233aed2a95414ce7fcca29a8232d3a6c5de1528313deee225e628a77d9
+INTEGRIDAD_DEGRADADO=OK
+=== [4/4] Reintegrando /dev/vdd y esperando reconstruccion [UUU] ===
+mdadm: added /dev/vdd
+Personalities : [raid6] [raid5] [raid4] [raid0] [raid1] [raid10] 
+md0 : active raid5 vdd[3] vdc[1] vdb[0]
+      8378368 blocks super 1.2 level 5, 512k chunk, algorithm 2 [3/3] [UUU]
+      
+unused devices: <none>
+SHA256_RECONSTRUIDO=766301233aed2a95414ce7fcca29a8232d3a6c5de1528313deee225e628a77d9
+RAID5_FAILOVER_REBUILD_OK

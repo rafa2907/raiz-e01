@@ -1,0 +1,44 @@
+[sudo] contraseña para orison: 
+=== [1/2] Enviando alerta SMTP sin auth por puerto 25 (mynetworks) ===
+=== Trying 192.168.122.141:25...
+=== Connected to 192.168.122.141.
+<-  220 mail.litoralcafe.mx ESMTP Grupo Litoral Cafe
+ -> EHLO ben-coa-mail01.int.litoralcafe.mx
+<-  250-mail.litoralcafe.mx
+<-  250-PIPELINING
+<-  250-SIZE 10240000
+<-  250-VRFY
+<-  250-ETRN
+<-  250-STARTTLS
+<-  250-ENHANCEDSTATUSCODES
+<-  250-8BITMIME
+<-  250-DSN
+<-  250-SMTPUTF8
+<-  250 CHUNKING
+ -> MAIL FROM:<monitoreo@litoralcafe.mx>
+<-  250 2.1.0 Ok
+ -> RCPT TO:<rsolis@litoralcafe.mx>
+<-  250 2.1.5 Ok
+ -> DATA
+<-  354 End data with <CR><LF>.<CR><LF>
+ -> Date: Sun, 29 Nov 2026 16:15:25 -0600
+ -> To: rsolis@litoralcafe.mx
+ -> From: monitoreo@litoralcafe.mx
+ -> Subject: [ZABBIX][HIGH] Prueba de alerta ZABBIX-ALERT-20261129221525
+ -> Message-Id: <20261129161525.012361@ben-coa-mail01.int.litoralcafe.mx>
+ -> X-Mailer: swaks v20240103.0 jetmore.org/john/code/swaks/
+ -> 
+ -> Alerta simulada de Zabbix (hq-xal-mon01) hacia TI (ZABBIX-ALERT-20261129221525).
+ -> 
+ -> 
+ -> .
+<-  250 2.0.0 Ok: queued as 9A8A39F17F
+ -> QUIT
+<-  221 2.0.0 Bye
+=== Connection closed with remote host.
+=== [2/2] Verificando entrega en /home/rsolis/Maildir/new y firma DKIM raiz2026 ===
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/simple; d=litoralcafe.mx;
+To: rsolis@litoralcafe.mx
+From: monitoreo@litoralcafe.mx
+Subject: [ZABBIX][HIGH] Prueba de alerta ZABBIX-ALERT-20261129221525
+ZABBIX_SMTP_OK: puerto_25=OK entrega_rsolis=OK dkim_raiz2026=OK
