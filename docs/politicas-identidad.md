@@ -15,7 +15,7 @@ Las reglas de directorio e identidad se declaran en código. Los responsables de
 
 ## 2. Ciclo de vida de usuarios
 
-| Evento | Procedimiento (siempre por cambio revisado en el repositorio + `make xalapa`) |
+| Evento | Procedimiento (siempre por cambio revisado en el repositorio + `make xalapa SEDE=xalapa`) |
 |---|---|
 | Alta | Agregar la persona a `directorio_personas` con `uidn` nuevo y sus grupos. |
 | Cambio de área | Editar `grupos`. La membresía es exacta: lo que no está en el archivo se retira. |
@@ -49,8 +49,8 @@ Contraseña inicial: todas las cuentas de demostración nacen con la misma contr
 | Olvido de contraseña | Lo atiende TI tras verificar identidad; no hay autoservicio (el IdP no escribe en LDAP). Comando en el runbook. |
 | Pérdida del segundo factor | TI elimina la credencial OTP del usuario en Keycloak; al siguiente inicio de sesión se enrola de nuevo. |
 | Cuenta bloqueada por intentos | Se libera sola a los 15 min, o TI la libera (runbook). |
-| Pérdida del IdP o de la VM | `make reconstruir-idp` o `make crear`; ver runbook. |
-| Pérdida de `.vault_pass` | Recuperar la llave original desde una copia protegida. Si la llave se perdió, conservar el Vault cifrado existente y preparar rotación y reconstrucción coordinadas. |
+| Pérdida del IdP o de la VM | `make recuperar SEDE=xalapa COMPONENTE=keycloak` o reconstrucción de la VM desde el [runbook](runbook-xalapa.md). |
+| Pérdida de `vault-pass` en el estado privado | Recuperar la llave original desde una copia protegida. Si la llave se perdió, conservar el Vault cifrado existente y preparar rotación y reconstrucción coordinadas. |
 
 ## Alcance de la verificación
 

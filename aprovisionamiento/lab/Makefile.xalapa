@@ -1,56 +1,19 @@
-# Punto de entrada único de "RAÍZ como Código".
-#   make crear      construye todo desde un entorno vacío
-#   make destruir   elimina Xalapa cuando el operador tiene autorización
-# Cada integrante engancha su sede en vm / configuracion/sitio.yml / destruir.
-ANSIBLE := ansible-playbook
-VAULT_PASS_FILE ?= $(CURDIR)/.vault_pass
-export VAULT_PASS_FILE
-export CONFIRMAR_BORRADO_VM CONFIRMAR_BORRADO_IDP
-
-.DELETE_ON_ERROR:
+# Interfaz propia, también incluida por el Makefile del equipo.
+ifeq ($(.DEFAULT_GOAL),)
+.DEFAULT_GOAL := ayuda
+endif
+export SEDE COMPONENTE CONFIRMAR_BORRADO_VM
+XALAPA_CONTROL := ./aprovisionamiento/lab/xalapa-vm.sh
 
 ayuda:
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+	@printf '%s\n' 'crear | validar | destruir: RAÍZ (alcance integral, informa bloqueos).' \
+	  'Añade SEDE=xalapa para limitar la operación. destruir requiere CONFIRMAR_BORRADO_VM=SI.' \
+	  'revisar | estado | requisitos | recuperar COMPONENTE=dns|ldap|keycloak|db'
 
-requisitos: ## Comprueba herramientas en el nodo de control
-	@for c in ansible-playbook ansible-vault ansible-galaxy ansible-doc openssl ssh VBoxManage; do command -v $$c >/dev/null || { echo "Falta: $$c"; exit 1; }; done
-	@ansible-doc -t module community.general.ldap_attrs >/dev/null
-	@ansible-doc -t module community.crypto.x509_certificate >/dev/null
-	@echo "Requisitos OK"
+crear validar destruir requisitos revisar estado recuperar:
+	@$(XALAPA_CONTROL) $@
 
-secretos: ## Genera secretos aleatorios cifrados con Vault (no sobrescribe)
-	@./scripts/generar-secretos.sh
+vm secretos xalapa:
+	@$(XALAPA_CONTROL) $@
 
-vm: ## Crea o reutiliza la VM de Xalapa
-	./aprovisionamiento/lab/xalapa-vm.sh crear
-
-crear: requisitos ## Aprovisiona, configura y valida Xalapa
-	$(MAKE) vm
-	$(MAKE) secretos
-	$(ANSIBLE) --vault-password-file "$(VAULT_PASS_FILE)" configuracion/sitio.yml
-
-destruir: ## Elimina una VM aislada de Xalapa con UUID y autorización
-	@test "$(CONFIRMAR_BORRADO_VM)" = SI || { echo "Requiere CONFIRMAR_BORRADO_VM=SI"; exit 1; }
-	./aprovisionamiento/lab/xalapa-vm.sh destruir
-
-xalapa: secretos ## Solo la sede Xalapa (DNS, LDAP, Keycloak)
-	$(ANSIBLE) --vault-password-file "$(VAULT_PASS_FILE)" configuracion/xalapa.yml
-
-validar: ## Evidencia verificable de Xalapa (no modifica nada)
-	$(ANSIBLE) --vault-password-file "$(VAULT_PASS_FILE)" configuracion/validar-xalapa.yml
-
-reconstruir-idp: ## Reconstrucción destructiva para una instancia desechable autorizada
-	@test "$(CONFIRMAR_BORRADO_IDP)" = SI || { echo "Requiere CONFIRMAR_BORRADO_IDP=SI y destino desechable verificado"; exit 1; }
-	./aprovisionamiento/lab/xalapa-vm.sh verificar-aislada
-	$(ANSIBLE) configuracion/destruir-idp.yml --limit hq-xal-idp01
-	$(ANSIBLE) --vault-password-file "$(VAULT_PASS_FILE)" configuracion/xalapa.yml --limit hq-xal-idp01 --tags identidad
-	$(ANSIBLE) --vault-password-file "$(VAULT_PASS_FILE)" configuracion/validar-xalapa.yml --limit hq-xal-idp01
-
-revisar: ## Sintaxis de playbooks y búsqueda de secretos en el historial
-	$(ANSIBLE) --syntax-check configuracion/sitio.yml
-	$(ANSIBLE) --syntax-check configuracion/destruir-idp.yml
-	@if command -v gitleaks >/dev/null && git rev-parse --git-dir >/dev/null 2>&1; then \
-	  gitleaks detect --source . --log-opts=--all --redact --no-banner; \
-	else echo "Escaneo de historial pendiente: requiere Gitleaks y checkout Git"; fi
-
-.PHONY: ayuda requisitos secretos vm crear destruir xalapa validar reconstruir-idp revisar
+.PHONY: ayuda crear validar destruir requisitos revisar estado recuperar vm secretos xalapa

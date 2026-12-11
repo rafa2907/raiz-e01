@@ -1,6 +1,33 @@
 # HQ-XAL · ficha técnica e01
 
-Estado verificado el 28 de noviembre de 2026, hora de Ciudad de México. Consulta el [inventario de VM](inventario-xalapa.md) y la [matriz de aceptación](matriz-xalapa.md).
+Consulta la [matriz de aceptación](matriz-xalapa.md) y el [inventario histórico](inventario-xalapa.md).
+
+## Configuración de la ejecución de diciembre
+
+| Elemento | Configuración |
+|---|---|
+| VM y disco | `hq-xal-idp01`, 2 vCPU, 3072 MiB, VDI dinámico de 20 GiB. Debian Cloud genericcloud amd64 `20261209-2687`. |
+| Interfaces | `raiznat` usa DHCP y reenvío SSH local `127.0.0.1:2211`; `raizlan` usa `10.10.1.11/24`. El hipervisor configura ambas como virtio. |
+| Gestión | Usuario `ansible`, llave ED25519 exclusiva y PIN de host en `known_hosts` privado. |
+| Directorio e IdP | DN `dc=litoralcafe,dc=mx`; LDAPS 636; emisor `https://sso.litoralcafe.mx/realms/litoralcafe`; Keycloak y PostgreSQL unidos por la red Compose. |
+| Versiones observadas | Debian 13.8, BIND9 9.20.30, Docker 26.1.5, Compose 2.26.1, PostgreSQL 17.12 y Keycloak 26.8.2. |
+| Dependencias | La conexión de las otras sedes requiere el enrutamiento de C. La identificación OIDC del portal requiere el despliegue y el callback del equipo D. |
+
+```mermaid
+flowchart LR
+    A[Acer y Ansible] -->|SSH 127.0.0.1:2211| N[raiznat]
+    N --- V[hq-xal-idp01]
+    V --- I[raizlan 10.10.1.11/24]
+    I --- R[raiz-lan]
+    R -.->|Rutas por confirmar| S[Coatepec, Córdoba y Huatusco]
+    R -.->|VPN por comprobar| D[Portal en nube]
+```
+
+El arranque normal de VirtualBox quedó bloqueado por un conflicto de VT-x. Las versiones y direcciones se consultaron en el mismo VDI arrancado con QEMU/KVM. Los UUID y la verificación de limpieza están en el [registro del ciclo](evidencias/xalapa/ciclo-2026-12-11.md).
+
+## Ficha histórica del 28 de noviembre de 2026
+
+Los identificadores, imágenes y salidas siguientes corresponden a la prueba anterior con clon y cliente dedicado. Se conservan como evidencia histórica.
 
 | Elemento | Valor comprobado |
 |---|---|

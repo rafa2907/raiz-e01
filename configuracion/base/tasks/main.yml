@@ -23,7 +23,7 @@
     line: "127.0.1.1 {{ inventory_hostname }}.{{ dominio_interno }} {{ inventory_hostname }}"
   when: gestionar_servicios
 
-- name: Comprobar que existe la interfaz de la red interna y que la red usa ifupdown
+- name: Comprobar que existe la interfaz de la red interna
   ansible.builtin.assert:
     that:
       - iface_lan in ansible_facts['interfaces']
@@ -39,7 +39,7 @@
     dest: /etc/network/interfaces.d/raiz-lan
     mode: "0644"
   notify: Levantar interfaz LAN
-  when: gestionar_servicios
+  when: gestionar_servicios and not (xal_red_cloud_init | default(false))
 
 - name: Aplicar la red antes de continuar
   ansible.builtin.meta: flush_handlers

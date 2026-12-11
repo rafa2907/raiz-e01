@@ -1,4 +1,21 @@
-# Estado de continuidad de Xalapa
+# Estado de Xalapa y dependencias del equipo
+
+## Cierre del 11 de diciembre de 2026
+
+El [registro del ciclo](evidencias/xalapa/ciclo-2026-12-11.md) contiene los UUID, los recaps y los tiempos observados. Se confirmó el registro inicial y la limpieza en VirtualBox, y se probaron los servicios sobre el mismo VDI con QEMU/KVM debido al conflicto de VT-x. El alcance exclusivo de Xalapa se comprobó con sintaxis e inventario.
+
+| Responsable | Servicio y ubicación | Bloqueo y causa | Corrección a acordar | Impacto |
+|---|---|---|---|---|
+| B | Correo y NAS, [Makefile líneas 130–135](https://github.com/rafa2907/raiz-e01/blob/e51835ed0810ad9fd3a154802a322c90deb7829d/Makefile#L130-L135) | `coatepec-up` inicia dominios libvirt preexistentes y requiere `.secrets/coatepec_hosts.ini`. La sesión libvirt local estaba vacía y el inventario privado no existía. | Proporcionar aprovisionamiento desde cero, inventario con credenciales protegidas, verificación SSH y UUID de medios RAID antes de aplicar roles. | U3, U4 y U8 pendientes en el ciclo. |
+| C | Windows 2025 y Debian, [provisionar_lab.sh líneas 7–8, 25–38 y 48–52](https://github.com/rafa2907/raiz-e01/blob/e51835ed0810ad9fd3a154802a322c90deb7829d/aprovisionamiento/laboratorio/scripts/provisionar_lab.sh#L25-L52) | Busca Windows 2025 por patrón y declara `Windows2022_64` como perfil; monta la ISO sin automatizar el arranque, instalación ni el acceso remoto. La ficha de C identifica Windows 2022 en su prueba. | Validar ISO/licencia oficial, automatizar instalación Windows 2025 y Debian, agregar WinRM con TLS o SSH y registrar UUID para limpiar. | U6 y U8 pendientes en Córdoba y Huatusco. |
+| C | Monitoreo y alertas, [monitoreo/tasks/main.yml líneas 92–96](https://github.com/rafa2907/raiz-e01/blob/e51835ed0810ad9fd3a154802a322c90deb7829d/configuracion/monitoreo/tasks/main.yml#L92-L96) | El alta API requiere token y una instancia de Zabbix alcanzable. Faltan Windows, nube, ruta intersedes y correo verificado. | Generar inventario real, proporcionar token protegido y verificar alta y alerta por SMTP en el entorno del equipo. | U1 y correlación U2 quedan pendientes. |
+| D | Azure, portal OIDC y cercado de recursos, [Makefile líneas 56–69](https://github.com/rafa2907/raiz-e01/blob/e51835ed0810ad9fd3a154802a322c90deb7829d/Makefile#L56-L69) y [ejemplo_hosts.ini líneas 1–11](https://github.com/rafa2907/raiz-e01/blob/e51835ed0810ad9fd3a154802a322c90deb7829d/configuracion/inventarios/ejemplo_hosts.ini#L1-L11) | OpenTofu y Azure CLI ausentes, cuenta educativa y créditos sin autorización para este ciclo. El inventario usa una IP documental y deshabilita OIDC. El acceso SSH del equipo requiere verificación explícita del host. | Aislar el estado por ejecución, autorizar cuenta y costo, comprobar ruta privada al IdP, CA y callback exacto. Ejecutar pruebas reales y destruir solo recursos registrados del ciclo. | U2, U4, U5, U7 y U8 integrales pendientes. |
+| Equipo | README raíz, sección Xalapa | La sección publicada en main aún describe un clon con huella de plantilla. | Revisar el enlace a la [guía canónica propia](xalapa.md) y el alcance de los comandos al integrar. | Instrucciones iniciales U8 incompletas en la rama integral. |
+
+## Archivo histórico
+
+La sección siguiente corresponde a la ejecución de noviembre. Las instrucciones operativas vigentes están en la [guía de Xalapa](xalapa.md).
+
 
 **28 de noviembre de 2026, America/Mexico_City.** El código local pasó revisión
 de sintaxis. El despliegue se detuvo en el control de VirtualBox. El registro

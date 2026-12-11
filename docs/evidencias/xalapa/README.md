@@ -20,3 +20,7 @@ El conjunto completo y las salidas con los códigos de retorno se conservan en
 - [Reinicio y 23 s hasta el primer acceso válido](18-recuperacion-rto.png)
 - [Reto TOTP en la copia](12-recuperacion-reto.png) y [consola después del acceso](13-recuperacion-acceso.png)
 - [Restauración del respaldo PostgreSQL en otra base](19-restauracion-pg.png)
+
+## Ejecución del 11 de diciembre
+
+[Registro compacto del aprovisionamiento, idempotencia, SSO, MFA, recuperación y limpieza](ciclo-2026-12-11.md). Los resultados de diciembre se tomaron como texto de terminal. Las capturas anteriores corresponden al entorno de noviembre.

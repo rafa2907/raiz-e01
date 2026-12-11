@@ -1,5 +1,7 @@
 # Matriz de aceptación · Parte A · Xalapa e01
 
+## Evidencia histórica del 28 de noviembre de 2026
+
 | Punto | Implementación | Prueba y resultado observado | Evidencia | Pendiente |
 |---|---|---|---|---|
 | 1. OpenLDAP | Debian/slapd, árbol de OUs, grupos, cuentas técnicas y políticas como código. | Los cinco binds técnicos y la lectura de OU y `memberOf` respondieron correctamente. La escritura como `svc-keycloak` devolvió 50. `cprueba` cambió atributos y grupo, y se dio de baja. `tmp-verifica` expiró. Ambos binds finales devolvieron 49. | [Ciclo de vida](evidencias/xalapa/16-ciclo-ldap.png), [consulta autenticada](evidencias/xalapa/15-ldap-cliente.png) | B debe comprobar los binds de sus servicios cuando tengan ruta. |
@@ -11,14 +13,18 @@
 | 7. OIDC | Dos clientes aislados, callbacks exactos y Code + PKCE S256. | `uprueba` inició el portal de laboratorio; el panel abrió en el mismo contexto sin pedir otra contraseña. Los dos backends verificaron identidad y grupos por HTTPS. | [Portal](evidencias/xalapa/10-oidc-portal-lab.png), [panel](evidencias/xalapa/11-oidc-panel-lab.png), [guía](integracion-oidc.md) | D confirma callback/VPN/CA y S256 para el portal real. B y C identifican aplicaciones y callbacks. |
 | 8. Recuperación | Ensayo de reinicio en copia aislada; respaldo cifrado de PostgreSQL y LDAP con lectura comprobada. | HTTPS a los 16 s y acceso administrativo con TOTP a los 23 s (objetivo: 10 min). Restauración PostgreSQL a otra base con realm, federación, clientes, grupos y una credencial TOTP de prueba. | [RTO](evidencias/xalapa/18-recuperacion-rto.png), [restauración PostgreSQL](evidencias/xalapa/19-restauracion-pg.png), [runbook](runbook-xalapa.md) | Reconstrucción destructiva del volumen y restauración integral desde archivos quedan pendientes. |
 
-Comando reproducible desde el checkout autorizado, con la VM de Xalapa registrada y su huella verificada:
+## Validación del 11 de diciembre de 2026
 
-```bash
-source "$HOME/.local/share/raiz-e01-env/bin/activate"
-XAL_BASE=hq-xal-base-prueba make crear
-XAL_BASE=hq-xal-base-prueba make crear
-make validar
-```
+| Requisito | Estado | Evidencia de diciembre |
+|---|---|---|
+| DNS, LDAPS, federación y MFA | Cumplido y verificado en Xalapa | Zonas cargadas, 34 entradas LDAP, usuario federado con grupos, contraseña sola rechazada y TOTP completado. |
+| U5 y U7, portal real con segundo servicio | Parcialmente verificado | Los dos clientes de laboratorio compartieron sesión. Queda el portal público y su conexión con Xalapa. |
+| U6, Debian y contenedores | Parcialmente verificado | Hardware y medios creados por VBoxManage. El invitado con Debian y sus dos contenedores se validó bajo QEMU/KVM. |
+| U8, creación, idempotencia y destrucción | Parcialmente verificado | Segunda aplicación sin cambios, recursos y secretos estables, limpieza y escaneo de historial. Falta completar el ciclo integral y arrancar normalmente en VirtualBox. |
+| U1, monitoreo integral | Bloqueado por dependencia externa | Sin tablero integral ni alerta de este ciclo. |
+| Recuperación | Parcialmente verificado | Reinicio DNS/LDAP, recreación de contenedores y restauraciones aisladas. Falta restaurar la VM completa con respaldo externo. |
+
+[Procedimiento vigente](xalapa.md) · [Registro de diciembre](evidencias/xalapa/ciclo-2026-12-11.md).
 
 El juego completo de evidencias locales se conserva en
 `~/Evidencias/raiz-xalapa/2026-11-28_20-03-49/`.

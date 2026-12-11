@@ -2,7 +2,7 @@
 # Genera secretos aleatorios y los cifra con Ansible Vault. No sobrescribe los existentes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VAULT=inventario/group_vars/all/vault.yml
+VAULT=${RAIZ_VAULT_FILE:-inventario/group_vars/all/vault.yml}
 PASS=${VAULT_PASS_FILE:-.vault_pass}
 umask 077
 if [ -e "$VAULT" ]; then

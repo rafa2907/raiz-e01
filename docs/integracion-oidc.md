@@ -10,7 +10,7 @@
 | Scopes | `openid profile email` |
 | Claims útiles | `preferred_username`, `email`, `groups` (lista de grupos LDAP) |
 | IP interna del SSO | 10.10.1.11 (respuesta esperada del DNS interno) |
-| CA a confiar | `pki/ca.crt` del nodo de control (el rol `base` la instala en cada nodo Debian) |
+| CA a confiar | `pki/ca.crt` del estado privado de Xalapa en el nodo de control (el rol `base` la instala en cada nodo Debian) |
 
 ## Clientes
 
@@ -38,7 +38,7 @@
 |---|---|
 | Resolver nombres | Usa 10.10.1.11 como DNS. Para agregar un host, añádelo a `nodos` en `principal.yml`. |
 | Bind LDAP (NAS, correo) | `ldaps://hq-xal-ldap01.int.litoralcafe.mx`, DN `uid=svc-<servicio>,ou=servicios,dc=litoralcafe,dc=mx`, secreto `{{ vault_ldap_svc['<servicio>'] }}`. El puerto 389 sin TLS rechaza contraseñas. |
-| Certificado TLS para tu servicio | `include_role: {name: pki, tasks_from: emitir}` con `pki_nombre` y `pki_sans`; obtienes `pki/<nombre>.crt` y `.key` en el nodo de control. |
+| Certificado TLS para tu servicio | `include_role: {name: pki, tasks_from: emitir}` con `pki_nombre` y `pki_sans`; obtienes `pki/<nombre>.crt` y `.key` dentro del directorio de PKI en el nodo de control. |
 | Nube (Integrante D) | El portal debe alcanzar 10.10.1.11:443 por la VPN y resolver `sso.litoralcafe.mx` hacia esa IP. |
 
 ## Cierre por integrante
@@ -53,4 +53,4 @@
 
 `lab-portal` y `lab-panel` son clientes públicos de laboratorio con Authorization Code y PKCE S256. Los callbacks exactos son `https://lab-portal.lab.litoralcafe.mx:8443/callback` y `https://lab-panel.lab.litoralcafe.mx:8444/callback`. El invitado `hq-xal-ws01` ejecuta dos instancias de `pruebas/oidc/app.py` con certificados de la CA interna y resuelve el emisor a `10.10.1.11`. Un navegador con la CA de laboratorio, conectado por SOCKS SSH al invitado, autenticó `uprueba` una vez y abrió la segunda aplicación en el mismo contexto sin otro formulario. El backend consultó el descubrimiento, intercambió el código por HTTPS y obtuvo el grupo `calidad-exportacion` mediante userinfo.
 
-El portal del Integrante D en `main` contiene flujo de código y state, pero en la revisión del archivo `contenedores/portal/app/main.py` no se encontraron S256 ni el envío de `code_verifier`. D debe integrar esos parámetros, confirmar callback HTTPS, conectividad VPN, resolución y confianza de CA de navegador y backend, y repetir la prueba con el portal real. B y C deben identificar su aplicación OIDC o acordar una integración por otro protocolo donde proceda.
+En `main`, el [portal del Integrante D](../contenedores/portal/app/main.py) incluye Authorization Code, state y PKCE S256. El inventario de ejemplo deja `oidc_enabled=false`. D debe habilitarlo para el despliegue autorizado, acordar callback HTTPS exacto, comprobar conectividad VPN, resolución y confianza de CA en navegador y backend, y validar el portal real. B y C deben identificar la aplicación y el protocolo de integración donde corresponda.

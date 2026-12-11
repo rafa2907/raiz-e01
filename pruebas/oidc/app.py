@@ -20,6 +20,7 @@ parser.add_argument("cliente", choices=["lab-portal", "lab-panel"])
 parser.add_argument("ca")
 parser.add_argument("cert")
 parser.add_argument("llave")
+parser.add_argument("--listen", default="10.10.1.40", help="IP de escucha en el invitado de pruebas")
 args = parser.parse_args()
 puerto = {"lab-portal": 8443, "lab-panel": 8444}[args.cliente]
 titulo = {"lab-portal": "Portal de trazabilidad de laboratorio",
@@ -129,7 +130,7 @@ class Aplicacion(BaseHTTPRequestHandler):
                        f"<title>{titulo}</title><main><h1>{titulo}</h1>{contenido}</main>")
 
 
-servidor = HTTPServer(("10.10.1.40", puerto), Aplicacion)
+servidor = HTTPServer((args.listen, puerto), Aplicacion)
 servidor_tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 servidor_tls.load_cert_chain(args.cert, args.llave)
 servidor.socket = servidor_tls.wrap_socket(servidor.socket, server_side=True)
