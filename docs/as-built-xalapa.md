@@ -25,6 +25,8 @@ flowchart LR
 
 El arranque normal de VirtualBox quedó bloqueado por un conflicto de VT-x. Las versiones y direcciones se consultaron en el mismo VDI arrancado con QEMU/KVM. Los UUID y la verificación de limpieza están en el [registro del ciclo](evidencias/xalapa/ciclo-2026-12-11.md).
 
+La composición fija los digests de las dos imágenes que corrieron en el invitado. Se cotejaron los identificadores con Quay y Docker Hub después de la limpieza. Los próximos despliegues cargarán esas mismas imágenes.
+
 ## Ficha histórica del 28 de noviembre de 2026
 
 Los identificadores, imágenes y salidas siguientes corresponden a la prueba anterior con clon y cliente dedicado. Se conservan como evidencia histórica.
