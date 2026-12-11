@@ -49,7 +49,7 @@ nube-plan: secrets ## Muestra el plan de infraestructura en Azure con OpenTofu
 	@$(WITH_TOOLING) \
 	export ARM_SUBSCRIPTION_ID="$$(az account show --query id -o tsv)"; \
 	MY_IP=$$(curl -fsS https://api.ipify.org 2>/dev/null || echo "0.0.0.0"); \
-	if [ "$$MY_IP" != "0.0.0.0" ]; then export TF_VAR_ssh_allowed_cidr="$${MY_IP}/32"; fi; \
+	if [ -z "$${TF_VAR_ssh_allowed_cidr:-}" ] && [ "$$MY_IP" != "0.0.0.0" ]; then export TF_VAR_ssh_allowed_cidr="$${MY_IP}/32"; fi; \
 	tofu -chdir=$(TF_DIR) init -upgrade && \
 	tofu -chdir=$(TF_DIR) plan
 
@@ -58,7 +58,7 @@ nube-up: secrets ## Aprovisiona Azure con OpenTofu y configura el portal con Ans
 	SECONDS=0; \
 	export ARM_SUBSCRIPTION_ID="$$(az account show --query id -o tsv)"; \
 	MY_IP=$$(curl -fsS https://api.ipify.org 2>/dev/null || echo "0.0.0.0"); \
-	if [ "$$MY_IP" != "0.0.0.0" ]; then export TF_VAR_ssh_allowed_cidr="$${MY_IP}/32"; fi; \
+	if [ -z "$${TF_VAR_ssh_allowed_cidr:-}" ] && [ "$$MY_IP" != "0.0.0.0" ]; then export TF_VAR_ssh_allowed_cidr="$${MY_IP}/32"; fi; \
 	tofu -chdir=$(TF_DIR) init -upgrade && \
 	tofu -chdir=$(TF_DIR) apply -auto-approve && \
 	PUBLIC_IP=$$(tofu -chdir=$(TF_DIR) output -raw vm_public_ip) && \
