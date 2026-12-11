@@ -23,7 +23,7 @@ flowchart LR
     R -.->|VPN por comprobar| D[Portal en nube]
 ```
 
-El arranque normal de VirtualBox quedó bloqueado por un conflicto de VT-x. Las versiones y direcciones se consultaron en el mismo VDI arrancado con QEMU/KVM. Los UUID y la verificación de limpieza están en el [registro del ciclo](evidencias/xalapa/ciclo-2026-12-11.md).
+El primer ensayo usó QEMU/KVM tras un conflicto de VT-x. En la continuación se descargó temporalmente `kvm_intel` tras verificar que el dispositivo no tenía usuarios. Xalapa arrancó por código en VirtualBox 7.2.22, con Debian 13.8, NAT `10.0.2.15/24` y red interna `10.10.1.11/24`. Los UUID, la configuración y la verificación de limpieza están en el [registro del ciclo](evidencias/xalapa/ciclo-2026-12-11.md).
 
 La composición fija los digests de las dos imágenes que corrieron en el invitado. Se cotejaron los identificadores con Quay y Docker Hub después de la limpieza. Los próximos despliegues cargarán esas mismas imágenes.
 

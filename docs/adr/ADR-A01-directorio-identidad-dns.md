@@ -70,3 +70,6 @@ Se adopta la segunda alternativa para Xalapa. El aprovisionamiento es imperativo
 Fuentes consultadas: [compilación oficial de Debian Cloud](https://cloud.debian.org/images/cloud/trixie/20261209-2687/), [NoCloud](https://docs.cloud-init.io/en/26.1/reference/datasources/nocloud.html), [referencia de VBoxManage](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/vboxmanage.html).
 
 Responsable de la decisión: Pamela Ruiz Guzmán, Integrante A. Firma y revisión humana por completar.
+
+
+Los callbacks OIDC explícitos se aplican también al realm activo por la API de administración. Así, un cambio de FQDN puede reproducirse por Ansible y conservar el volumen, el secreto y las credenciales existentes. Se mantienen S256 y las URI exactas.

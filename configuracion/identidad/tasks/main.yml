@@ -108,8 +108,8 @@
 - name: IdP | aviso si el realm ya existía y su definición cambió
   ansible.builtin.debug:
     msg: >-
-      El archivo del realm cambió, pero Keycloak solo lo importa cuando el realm NO existe.
-      Revisar y aplicar una migración del realm mediante la API de administración.
+      Keycloak conserva el realm existente. La posconfiguración sincroniza los callbacks declarados.
+      Para otros cambios de la definición, revisa si requieren una migración por la API de administración.
   when: idp_realm_archivo is changed and idp_up is not changed
 
 - name: IdP | copiar script de posconfiguración
@@ -130,6 +130,7 @@
     KC_GRUPO_ADMIN: "{{ idp_grupo_admin }}"
     KC_CLIENTES_LAB: "{{ idp_clientes_lab | bool | ternary('true', 'false') }}"
     KC_CLIENTES: "{{ oidc_clientes.keys() | join(',') }}"
+    KC_CONFIG_CLIENTES: "{{ oidc_clientes | to_json }}"
   register: idp_pos
   no_log: true
   changed_when: "'CAMBIO:' in idp_pos.stdout"

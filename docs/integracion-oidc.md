@@ -27,10 +27,9 @@
   puede registrar `post_logout_redirect_uris` con las URI exactas acordadas.
 - Las nuevas importaciones mantienen deshabilitados los clientes sin callback
   confirmado. La validación de configuración exige HTTPS, URI sin comodines
-  y PKCE S256 para los clientes con callback. En un realm existente aplica
-  una migración por API y comprueba que quedaron retirados los comodines.
+  y PKCE S256 para los clientes con callback. Al aplicar un callback explícito, la posconfiguración también actualiza el cliente del realm existente por la API.
 - El secreto de tu cliente se usa desde tus roles como `{{ vault_oidc_secretos['<client_id>'] }}`. No lo copies a ningún archivo del repositorio.
-- Para un realm existente, actualiza el cliente mediante una migración revisada por la API de administración. Registra el mismo cambio en la definición inicial del realm.
+- Aplica la configuración con `make xalapa SEDE=xalapa`. El rol conserva el secreto del cliente y sincroniza las URI explícitas con el realm activo. Una lista `redirect_uris: []` explícita deshabilita el cliente; una entrada sin ese campo conserva el estado del cliente existente.
 
 ## Otros servicios que da HQ-XAL
 
@@ -54,3 +53,15 @@
 `lab-portal` y `lab-panel` son clientes públicos de laboratorio con Authorization Code y PKCE S256. Los callbacks exactos son `https://lab-portal.lab.litoralcafe.mx:8443/callback` y `https://lab-panel.lab.litoralcafe.mx:8444/callback`. El invitado `hq-xal-ws01` ejecuta dos instancias de `pruebas/oidc/app.py` con certificados de la CA interna y resuelve el emisor a `10.10.1.11`. Un navegador con la CA de laboratorio, conectado por SOCKS SSH al invitado, autenticó `uprueba` una vez y abrió la segunda aplicación en el mismo contexto sin otro formulario. El backend consultó el descubrimiento, intercambió el código por HTTPS y obtuvo el grupo `calidad-exportacion` mediante userinfo.
 
 En `main`, el [portal del Integrante D](../contenedores/portal/app/main.py) incluye Authorization Code, state y PKCE S256. El inventario de ejemplo deja `oidc_enabled=false`. D debe habilitarlo para el despliegue autorizado, acordar callback HTTPS exacto, comprobar conectividad VPN, resolución y confianza de CA en navegador y backend, y validar el portal real. B y C deben identificar la aplicación y el protocolo de integración donde corresponda.
+
+
+## Continuación en VirtualBox
+
+Se reutilizaron `portal-app` y `portal-db` del [Compose de D](../contenedores/portal/compose.yaml) en la VM de Xalapa. Un proxy temporal en la VM sirvió los dos nombres de verificación por TLS con la CA interna. Se suministraron secretos desde Vault, `OIDC_ENABLED=true` y `OIDC_DEMO_FALLBACK=false`. Se configuraron estos callbacks explícitos mediante Ansible en el realm que ya existía.
+
+| Cliente | Callback verificado |
+|---|---|
+| `portal-trazabilidad` | `https://trazabilidad.lab.litoralcafe.mx/auth/callback` |
+| `tienda` | `https://tienda.lab.litoralcafe.mx/tienda/callback` |
+
+`uprueba` abrió el portal y luego Tienda con la misma sesión de Keycloak. Se observó el callback de cada cliente y `code_challenge_method=S256`. `mprueba` completó su primer TOTP. Las dos aplicaciones tienen nombres y clientes OIDC distintos y comparten el despliegue FastAPI. El ensayo fue local, sin la URL pública ni la conexión por VPN. Para el cierre, D debe proporcionar el nuevo despliegue público, DNS y CA verificables, callbacks exactos y una ruta de ida y vuelta hacia el emisor interno.

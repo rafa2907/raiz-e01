@@ -23,4 +23,4 @@ El conjunto completo y las salidas con los códigos de retorno se conservan en
 
 ## Ejecución del 11 de diciembre
 
-[Registro compacto del aprovisionamiento, idempotencia, SSO, MFA, recuperación y limpieza](ciclo-2026-12-11.md). Los resultados de diciembre se tomaron como texto de terminal. Las capturas anteriores corresponden al entorno de noviembre.
+[Registro compacto del aprovisionamiento, idempotencia, SSO, MFA, recuperación y limpieza](ciclo-2026-12-11.md). El registro incluye la continuación en VirtualBox, los UUID, Portal y Tienda con OIDC, y el tiempo de reconstrucción. Los resultados de diciembre se tomaron como texto de terminal. Las capturas anteriores corresponden al entorno de noviembre.

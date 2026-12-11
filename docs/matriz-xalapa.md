@@ -18,11 +18,11 @@
 | Requisito | Estado | Evidencia de diciembre |
 |---|---|---|
 | DNS, LDAPS, federación y MFA | Cumplido y verificado en Xalapa | Zonas cargadas, 34 entradas LDAP, usuario federado con grupos, contraseña sola rechazada y TOTP completado. |
-| U5 y U7, portal real con segundo servicio | Parcialmente verificado | Los dos clientes de laboratorio compartieron sesión. Queda el portal público y su conexión con Xalapa. |
-| U6, Debian y contenedores | Parcialmente verificado | Hardware y medios creados por VBoxManage. El invitado con Debian y sus dos contenedores se validó bajo QEMU/KVM. |
-| U8, creación, idempotencia y destrucción | Parcialmente verificado | Segunda aplicación sin cambios, recursos y secretos estables, limpieza y escaneo de historial. Falta completar el ciclo integral y arrancar normalmente en VirtualBox. |
+| U5 y U7, portal real con segundo servicio | Parcialmente verificado | Las implementaciones del portal y Tienda de D compartieron sesión por OIDC PKCE sobre TLS en el invitado de VirtualBox. Queda el portal público y su conexión con Xalapa. |
+| U6, Debian y contenedores | Parcialmente verificado | Creación y arranque verificados en VirtualBox. Debian 13.8 y dos contenedores de identidad. Se observaron cinco contenedores durante el ensayo independiente del portal local. Windows 2025 sigue pendiente. |
+| U8, creación, idempotencia y destrucción | Parcialmente verificado | Punto de entrada completo de Xalapa repetido con cero cambios, UUID y secretos estables. Se comprobaron las dos limpiezas. Ciclo integral pendiente. |
 | U1, monitoreo integral | Bloqueado por dependencia externa | Sin tablero integral ni alerta de este ciclo. |
-| Recuperación | Parcialmente verificado | Reinicio DNS/LDAP, recreación de contenedores y restauraciones aisladas. Falta restaurar la VM completa con respaldo externo. |
+| Recuperación | Parcialmente verificado | Reconstrucción completa de Xalapa medida: 406.8 s en VirtualBox. El ensayo anterior midió reinicios, contenedores y restauraciones aisladas. Falta restaurar un respaldo externo. |
 
 [Procedimiento vigente](xalapa.md) · [Registro de diciembre](evidencias/xalapa/ciclo-2026-12-11.md).
 

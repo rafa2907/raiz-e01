@@ -18,6 +18,10 @@ ansible-doc -t module community.docker.docker_compose_v2 >/dev/null
 
 Si la distribución de Ansible carece de alguna colección, instálala como usuario con `ansible-galaxy collection install community.general community.crypto community.docker`. Xalapa genera sus credenciales. El acceso al repositorio privado requiere permiso de GitHub. La nube requiere autorización y cuenta educativa del equipo.
 
+### Si VirtualBox devuelve VERR_VMX_IN_VMX_ROOT_MODE
+
+Comprueba qué módulo de KVM está cargado con `lsmod`. En el Acer con Intel, TI usó `sudo fuser -v /dev/kvm` para confirmar que ningún proceso utilizaba el dispositivo. El resultado sin procesos fue código 1. Si cuenta con autorización y `kvm_intel` tiene cero referencias, puede liberar VT-x temporalmente con `sudo modprobe -r kvm_intel`. Tras limpiar la instancia, restaura el módulo con `sudo modprobe kvm_intel` y compara `lsmod` con su estado inicial. El flujo no cambia configuración persistente del anfitrión.
+
 ## Comandos desde la raíz del repositorio
 
 | Operación | Xalapa | Punto de entrada integral |

@@ -50,16 +50,19 @@ def vbox(*args, **kwargs):
 
 
 def machine(identifier):
-    result = subprocess.run(
-        ["VBoxManage", "showvminfo", identifier, "--machinereadable"],
-        capture_output=True, text=True,
-    )
-    if result.returncode:
+    command = ["VBoxManage", "showvminfo", identifier, "--machinereadable"]
+    for _ in range(6):
+        result = subprocess.run(command, capture_output=True, text=True)
+        if not result.returncode:
+            return dict(line.replace('"=', '=', 1).lstrip('"').split("=", 1)
+                        for line in result.stdout.splitlines() if "=" in line)
         if "VBOX_E_OBJECT_NOT_FOUND" in result.stderr:
             return {}
-        raise RuntimeError(result.stderr.strip())
-    return dict(line.replace('"=', '=', 1).lstrip('"').split("=", 1)
-                for line in result.stdout.splitlines() if "=" in line)
+        if "VBOX_E_INVALID_OBJECT_STATE" not in result.stderr:
+            break
+        # VirtualBox puede liberar la sesión directa mientras se apaga el invitado.
+        time.sleep(0.5)
+    raise RuntimeError(result.stderr.strip())
 
 
 def private_directory(path):
