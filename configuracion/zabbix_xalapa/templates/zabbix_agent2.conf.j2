@@ -1,0 +1,10 @@
+# Administrado por Ansible para hq-xal-idp01.
+LogFile=/var/log/zabbix/zabbix_agent2.log
+LogFileSize=0
+Server={{ xal_zabbix_server }}
+ServerActive={{ xal_zabbix_server }}:10051
+Hostname={{ inventory_hostname }}
+ListenIP={{ xal_zabbix_agent_ip }}
+SourceIP={{ xal_zabbix_agent_ip }}
+Include=/etc/zabbix/zabbix_agent2.d/plugins.d/*.conf
+Include=/etc/zabbix/zabbix_agent2.d/*.conf

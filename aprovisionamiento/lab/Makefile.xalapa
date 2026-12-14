@@ -17,3 +17,14 @@ vm secretos xalapa:
 	@$(XALAPA_CONTROL) $@
 
 .PHONY: ayuda crear validar destruir requisitos revisar estado recuperar vm secretos xalapa
+
+# Objetivos delegables por el Makefile compartido sin redefinir sus objetivos de Azure.
+xalapa-up: export SEDE := xalapa
+xalapa-up:
+	@$(XALAPA_CONTROL) crear
+
+xalapa-destroy: export SEDE := xalapa
+xalapa-destroy:
+	@$(XALAPA_CONTROL) destruir
+
+.PHONY: xalapa-up xalapa-destroy

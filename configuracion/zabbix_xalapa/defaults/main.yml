@@ -1,0 +1,2 @@
+xal_zabbix_server: "{{ nodos['hq-xal-mon01'].ip }}"
+xal_zabbix_agent_ip: "{{ ip_idp }}"

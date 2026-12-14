@@ -5,6 +5,7 @@
   roles:
     - {role: base, tags: [base]}
     - {role: dns, tags: [dns]}
+    - {role: zabbix_xalapa, tags: [zabbix]}
     - {role: directorio, tags: [directorio]}
     - {role: docker, tags: [identidad]}
     - {role: identidad, tags: [identidad]}

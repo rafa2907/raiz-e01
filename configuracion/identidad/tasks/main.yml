@@ -44,6 +44,14 @@
     - {src: ca.crt, dest: raiz-ca.pem, mode: "0444"}
   register: idp_tls
 
+- name: IdP | validar orígenes HTTPS de Portal y Tienda
+  ansible.builtin.assert:
+    that:
+      - not item or item is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?$')
+    quiet: true
+  loop: ["{{ idp_portal_origen }}", "{{ idp_tienda_origen }}"]
+  when: idp_oidc_produccion | bool
+
 - name: IdP | comprobar callbacks exactos de las aplicaciones registradas
   ansible.builtin.assert:
     that:
@@ -52,7 +60,7 @@
     quiet: true
   vars:
     uri: "{{ item.1 }}"
-    clientes_con_callback: "{{ oidc_clientes | dict2items | selectattr('value.redirect_uris', 'defined') | list }}"
+    clientes_con_callback: "{{ idp_clientes_efectivos | dict2items | selectattr('value.redirect_uris', 'defined') | list }}"
   loop: "{{ clientes_con_callback | subelements('value.redirect_uris') }}"
   loop_control:
     label: "{{ item.0.key }}"
@@ -128,9 +136,11 @@
     KC_CLIENT_SECRET: "{{ vault_kc_admin_cliente_secreto }}"
     KC_ROL_ADMIN: "{{ idp_rol_admin }}"
     KC_GRUPO_ADMIN: "{{ idp_grupo_admin }}"
-    KC_CLIENTES_LAB: "{{ idp_clientes_lab | bool | ternary('true', 'false') }}"
-    KC_CLIENTES: "{{ oidc_clientes.keys() | join(',') }}"
-    KC_CONFIG_CLIENTES: "{{ oidc_clientes | to_json }}"
+    KC_CLIENTES_LAB: "{{ ((idp_clientes_lab | bool) and not (idp_oidc_produccion | bool)) | ternary('true', 'false') }}"
+    KC_CLIENTE_VALIDACION: "{{ ((idp_cliente_validacion | bool) and not (idp_oidc_produccion | bool)) | ternary('true', 'false') }}"
+    KC_PRODUCCION: "{{ idp_oidc_produccion | bool | ternary('true', 'false') }}"
+    KC_CLIENTES: "{{ idp_clientes_efectivos.keys() | join(',') }}"
+    KC_CONFIG_CLIENTES: "{{ idp_clientes_efectivos | to_json }}"
   register: idp_pos
   no_log: true
   changed_when: "'CAMBIO:' in idp_pos.stdout"

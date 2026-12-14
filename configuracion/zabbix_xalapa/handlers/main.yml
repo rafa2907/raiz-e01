@@ -1,0 +1,5 @@
+- name: Reiniciar agente Zabbix de Xalapa
+  ansible.builtin.systemd_service:
+    name: zabbix-agent2
+    state: restarted
+  when: gestionar_servicios

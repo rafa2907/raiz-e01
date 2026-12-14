@@ -38,6 +38,16 @@
       changed_when: false
       failed_when: v_sso.stdout | trim != ip_idp
 
+    - name: Validar rol dns
+      ansible.builtin.import_role:
+        name: dns
+        tasks_from: validar
+
+    - name: Validar rol zabbix_xalapa
+      ansible.builtin.import_role:
+        name: zabbix_xalapa
+        tasks_from: validar
+
     - name: TLS | comprobar cadena y nombre del certificado de cada servicio
       ansible.builtin.command:
         argv:
@@ -119,34 +129,37 @@
       register: v_oidc
       failed_when: v_oidc.json.issuer != url_sso ~ '/realms/' ~ realm
 
-    - name: SSO | el usuario de prueba (creado en LDAP por código) obtiene token en Keycloak
-      ansible.builtin.uri:
-        url: "{{ token_url }}"
-        method: POST
-        body_format: form-urlencoded
-        body: {grant_type: password, client_id: validacion-raiz, scope: openid,
-               username: uprueba, password: "{{ vault_usuarios_clave_inicial }}"}
-        ca_path: "{{ ca }}"
-      register: v_tok
-      no_log: true
+    - name: SSO y MFA | pruebas de concesión directa exclusivas del laboratorio
+      when: idp_cliente_validacion | default(true) | bool and not (idp_oidc_produccion | default(false) | bool)
+      block:
+        - name: SSO | el usuario de prueba (creado en LDAP por código) obtiene token en Keycloak
+          ansible.builtin.uri:
+            url: "{{ token_url }}"
+            method: POST
+            body_format: form-urlencoded
+            body: {grant_type: password, client_id: validacion-raiz, scope: openid,
+                   username: uprueba, password: "{{ vault_usuarios_clave_inicial }}"}
+            ca_path: "{{ ca }}"
+          register: v_tok
+          no_log: true
 
-    - name: SSO | el token trae identidad y grupos del directorio
-      vars:
-        carga: "{{ ((v_tok.json.access_token.split('.')[1] | replace('-', '+') | replace('_', '/')) ~ '==') | b64decode | from_json }}"
-      ansible.builtin.assert:
-        that:
-          - carga.preferred_username == 'uprueba'
-          - carga.email == 'uprueba@' ~ dominio_publico
-          - "'calidad-exportacion' in carga.groups"
-        success_msg: "uprueba autenticado; grupos: {{ carga.groups }}"
+        - name: SSO | el token trae identidad y grupos del directorio
+          vars:
+            carga: "{{ ((v_tok.json.access_token.split('.')[1] | replace('-', '+') | replace('_', '/')) ~ '==') | b64decode | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - carga.preferred_username == 'uprueba'
+              - carga.email == 'uprueba@' ~ dominio_publico
+              - "'calidad-exportacion' in carga.groups"
+            success_msg: "uprueba autenticado; grupos: {{ carga.groups }}"
 
-    - name: MFA | una cuenta administrativa NO puede entrar solo con contraseña
-      ansible.builtin.uri:
-        url: "{{ token_url }}"
-        method: POST
-        body_format: form-urlencoded
-        body: {grant_type: password, client_id: validacion-raiz, scope: openid,
-               username: rsolis, password: "{{ vault_usuarios_clave_inicial }}"}
-        ca_path: "{{ ca }}"
-        status_code: [400, 401, 403]
-      no_log: true
+        - name: MFA | una cuenta administrativa NO puede entrar solo con contraseña
+          ansible.builtin.uri:
+            url: "{{ token_url }}"
+            method: POST
+            body_format: form-urlencoded
+            body: {grant_type: password, client_id: validacion-raiz, scope: openid,
+                   username: rsolis, password: "{{ vault_usuarios_clave_inicial }}"}
+            ca_path: "{{ ca }}"
+            status_code: [400, 401, 403]
+          no_log: true

@@ -216,17 +216,49 @@ def asegurar_callbacks_configurados():
         callbacks = configuracion["redirect_uris"]
         origen = configuracion["url"]
         campos = {"enabled": bool(callbacks), "redirectUris": callbacks, "rootUrl": origen,
-                  "baseUrl": origen, "webOrigins": [origen]}
+                  "baseUrl": origen, "webOrigins": [origen] if origen else [],
+                  "standardFlowEnabled": True, "implicitFlowEnabled": False,
+                  "directAccessGrantsEnabled": False, "serviceAccountsEnabled": False,
+                  "publicClient": False}
         atributos = dict(actual.get("attributes") or {})
         atributos["pkce.code.challenge.method"] = "S256"
         if "post_logout_redirect_uris" in configuracion:
             atributos["post.logout.redirect.uris"] = "##".join(configuracion["post_logout_redirect_uris"])
         campos["attributes"] = atributos
-        if any(actual.get(k) != v for k, v in campos.items()):
+        estado = {k: actual.get(k) for k in campos}
+        for k in ("rootUrl", "baseUrl"):
+            estado[k] = estado[k] or ""
+        if estado != campos:
             actualizado = {**actual, **campos}
             actualizado.pop("secret", None)
             api("PUT", f"/clients/{actual['id']}", actualizado)
             cambios.append(f"callbacks de {nombre} actualizados")
+
+
+def establecer_cliente_validacion():
+    nombre = "validacion-raiz"
+    habilitado = os.environ.get("KC_CLIENTE_VALIDACION") == "true"
+    clientes = obtener(f"/clients?clientId={q(nombre)}")
+    if not clientes and habilitado:
+        api("POST", "/clients", {
+            "clientId": nombre, "name": "Validación automatizada (sin acceso a aplicaciones)",
+            "protocol": "openid-connect", "enabled": True, "publicClient": True,
+            "standardFlowEnabled": False, "implicitFlowEnabled": False,
+            "directAccessGrantsEnabled": True, "serviceAccountsEnabled": False,
+            "redirectUris": [], "webOrigins": [],
+        })
+        cambios.append("cliente de validación de laboratorio creado")
+    elif clientes and clientes[0]["enabled"] != habilitado:
+        api("PUT", f"/clients/{clientes[0]['id']}", {"enabled": habilitado})
+        cambios.append("estado del cliente de validación actualizado")
+
+
+def deshabilitar_clientes_lab():
+    for nombre in ("lab-portal", "lab-panel"):
+        for cliente in obtener(f"/clients?clientId={q(nombre)}"):
+            if cliente["clientId"] == nombre and cliente["enabled"]:
+                api("PUT", f"/clients/{cliente['id']}", {"enabled": False})
+                cambios.append(f"cliente de prueba {nombre} deshabilitado")
 
 
 def asegurar_scopes(clientes_lab):
@@ -272,6 +304,9 @@ def main():
     sincronizar_ldap()
     asegurar_roles_grupo()
     asegurar_callbacks_configurados()
+    establecer_cliente_validacion()
+    if os.environ.get("KC_PRODUCCION") == "true":
+        deshabilitar_clientes_lab()
     clientes_lab = asegurar_clientes_lab() if os.environ.get("KC_CLIENTES_LAB") == "true" else []
     asegurar_scopes(clientes_lab)
 

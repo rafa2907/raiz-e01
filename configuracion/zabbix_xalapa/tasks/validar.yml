@@ -1,0 +1,28 @@
+- name: Zabbix | comprobar servicio activo y habilitado
+  ansible.builtin.command: "systemctl {{ item }} zabbix-agent2"
+  loop: [is-active, is-enabled]
+  changed_when: false
+
+- name: Zabbix | comprobar agent.ping local
+  ansible.builtin.command: /usr/sbin/zabbix_agent2 -t agent.ping
+  register: v_zabbix_ping
+  failed_when: v_zabbix_ping.rc != 0 or v_zabbix_ping.stdout is not search('\[[su]\|1\]')
+  changed_when: false
+
+- name: Zabbix | comprobar escucha en la IP de Xalapa
+  ansible.builtin.wait_for:
+    host: "{{ xal_zabbix_agent_ip }}"
+    port: 10050
+    timeout: 3
+
+- name: Zabbix | comprobar puerto de chequeos activos del servidor
+  ansible.builtin.wait_for:
+    host: "{{ xal_zabbix_server }}"
+    port: 10051
+    timeout: 3
+  register: v_zabbix_servidor
+  ignore_errors: true
+
+- name: Zabbix | informar conectividad sin presumir registro ni métricas
+  ansible.builtin.debug:
+    msg: "{{ xal_zabbix_server }}:10051 {{ 'sin conexión TCP' if v_zabbix_servidor is failed else 'accesible por TCP' }}"

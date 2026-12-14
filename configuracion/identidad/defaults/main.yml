@@ -12,3 +12,15 @@ idp_sesion_maxima_seg: 36000
 
 # Los callbacks se resuelven exclusivamente en el cliente de Xalapa.
 idp_clientes_lab: true
+
+# Orígenes HTTPS exactos, procedentes del despliegue real de D. Vacío conserva el perfil previo.
+idp_oidc_produccion: false
+idp_portal_origen: ""
+idp_tienda_origen: ""
+idp_clientes_efectivos: >-
+  {{ oidc_clientes | combine({
+      'portal-trazabilidad': {'url': idp_portal_origen, 'pkce': true,
+        'redirect_uris': [idp_portal_origen ~ '/auth/callback'] if idp_portal_origen else []},
+      'tienda': {'url': idp_tienda_origen, 'pkce': true,
+        'redirect_uris': [idp_tienda_origen ~ '/tienda/callback'] if idp_tienda_origen else []}
+    }) if idp_oidc_produccion | bool else oidc_clientes }}

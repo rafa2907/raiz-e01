@@ -1,0 +1,31 @@
+- name: DNS | validar A y PTR de correo
+  ansible.builtin.command:
+    argv: "{{ ['dig', '+short', '@' ~ ip_idp] + item.consulta }}"
+  register: v_correo
+  changed_when: false
+  failed_when: v_correo.stdout | trim != item.esperado
+  loop:
+    - consulta: ["{{ dns_correo_host }}", A]
+      esperado: "{{ dns_correo_ip }}"
+    - consulta: [-x, "{{ dns_correo_ip }}"]
+      esperado: "ben-coa-mail01.{{ dominio_interno }}."
+
+- name: DNS | validar los registros de la zona privada de correo
+  ansible.builtin.command:
+    argv: "{{ ['dig', '+short', '@' ~ ip_idp] + item.consulta }}"
+  register: v_correo_apex
+  changed_when: false
+  failed_when: item.esperado not in (v_correo_apex.stdout | replace('" "', '') | replace('"', ''))
+  when: dns_correo_zona_apex | bool and item.activo | default(true)
+  loop:
+    - consulta: ["{{ dominio_publico }}", MX]
+      esperado: "10 {{ dns_correo_host }}."
+    - consulta: ["{{ dominio_publico }}", TXT]
+      esperado: "v=spf1 mx a ip4:{{ dns_correo_ip }} -all"
+    - consulta: ["_dmarc.{{ dominio_publico }}", TXT]
+      esperado: "v=DMARC1; p={{ dns_correo_dmarc_politica }}; adkim=r; aspf=r; rua={{ dns_correo_dmarc_rua }}"
+    - consulta: ["{{ dns_correo_dkim_selector }}._domainkey.{{ dominio_publico }}", TXT]
+      esperado: "p={{ dns_correo_dkim_publica }}"
+      activo: "{{ dns_correo_dkim_publica | length > 0 }}"
+  loop_control:
+    label: "{{ item.consulta | join(' ') }}"

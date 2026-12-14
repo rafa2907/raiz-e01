@@ -27,6 +27,8 @@ DISK = INSTANCE / "debian.vdi"
 SEED = INSTANCE / "cidata.iso"
 PORT = 2211
 NETWORK = "raiz-lan"
+PROJECT_PEERS = {"hq-xal-mon01", "ben-coa-mail01", "ben-coa-nas01",
+                 "ben-cor-dc01", "ben-hua-srv01", "nube-app01"}
 BUILD = "20261209-2687"
 IMAGE = f"debian-13-genericcloud-amd64-{BUILD}.tar.xz"
 IMAGE_URL = f"https://cloud.debian.org/images/cloud/trixie/{BUILD}/{IMAGE}"
@@ -106,11 +108,15 @@ def save_manifest(record):
 
 
 def assert_network_available(owned):
+    # Compartir L2 requiere UUID explícito y nombre de un nodo oficial de RAÍZ.
+    allowed = {str(uuid.UUID(value)) for value in os.environ.get("XALAPA_PARES_VBOX", "").split()}
     for line in output("VBoxManage", "list", "vms").splitlines():
         identifier = line.rsplit("{", 1)[1].rstrip("}")
         if identifier == owned:
             continue
         info = machine(identifier)
+        if identifier in allowed and info.get("name", "").strip('"') in PROJECT_PEERS:
+            continue
         if f'"{NETWORK}"' in (value for key, value in info.items() if key.startswith("intnet")):
             raise RuntimeError(f"La red {NETWORK} ya está asociada a la VM {identifier}")
     with socket.socket() as probe:
@@ -370,6 +376,9 @@ def ansible_environment():
 
 def playbook(name, *args):
     inventory = INSTANCE / "inventario/hosts.yml"
+    variables = os.environ.get("XALAPA_VARS_FILE")
+    if variables:
+        args = ("--extra-vars", f"@{Path(variables).expanduser().resolve(strict=True)}", *args)
     run("ansible-playbook", "-i", inventory, "--vault-password-file", INSTANCE / "vault-pass",
         f"configuracion/{name}.yml", "--limit", VM, *args, env=ansible_environment())
 
