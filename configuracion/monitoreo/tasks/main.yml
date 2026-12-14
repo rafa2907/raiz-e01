@@ -18,15 +18,6 @@
     name: postgresql
     state: started
     enabled: true
-- name: Crear usuario y base de datos zabbix en PostgreSQL
-  become: true
-  become_user: postgres
-  community.postgresql.postgresql_db:
-    name: '{{ zabbix_db_name }}'
-    encoding: UTF8
-    lc_collate: C.UTF-8
-    lc_ctype: C.UTF-8
-    template: template0
 - name: Crear usuario zabbix en PostgreSQL
   become: true
   become_user: postgres
@@ -35,6 +26,18 @@
     password: '{{ zabbix_db_password }}'
     role_attr_flags: LOGIN
   notify: Reiniciar zabbix-server
+# En PostgreSQL >= 15 solo el dueño de la base puede crear tablas en el
+# esquema public: la base debe pertenecer al usuario de Zabbix.
+- name: Crear base de datos zabbix con el usuario zabbix como dueño
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: '{{ zabbix_db_name }}'
+    owner: '{{ zabbix_db_user }}'
+    encoding: UTF8
+    lc_collate: C.UTF-8
+    lc_ctype: C.UTF-8
+    template: template0
 
 - name: Verificar si el esquema de Zabbix ya existe en PostgreSQL
   become: true
