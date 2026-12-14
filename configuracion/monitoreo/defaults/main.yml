@@ -1,3 +1,4 @@
+---
 zabbix_server_ip: 10.10.1.12
 zabbix_server_hostname: hq-xal-mon01
 zabbix_db_name: zabbix
@@ -25,57 +26,57 @@ zabbix_plantilla_linux: Linux by Zabbix agent
 zabbix_plantilla_windows: Windows by Zabbix agent
 
 zabbix_host_groups:
-- RAIZ-Xalapa
-- RAIZ-Coatepec
-- RAIZ-Huatusco
-- RAIZ-Cordoba
-- RAIZ-Nube
-- RAIZ-Autoregistro
+  - RAIZ-Xalapa
+  - RAIZ-Coatepec
+  - RAIZ-Huatusco
+  - RAIZ-Cordoba
+  - RAIZ-Nube
+  - RAIZ-Autoregistro
 
 # IPs del plan 10.10.0.0/16 (inventario/group_vars/all/principal.yml, nodos).
 # hq-xal-mon01 usa zabbix_server_ip para seguir a RAIZ_C_ZBX_IP en pruebas.
 zabbix_monitored_hosts:
-- name: hq-xal-mon01
-  ip: "{{ zabbix_server_ip }}"
-  port: 10050
-  group: RAIZ-Xalapa
-  templates: ["{{ zabbix_plantilla_linux }}", Zabbix server health]
-- name: hq-xal-idp01
-  ip: 10.10.1.11
-  port: 10050
-  group: RAIZ-Xalapa
-  templates: ["{{ zabbix_plantilla_linux }}"]
-- name: ben-coa-mail01
-  ip: 10.10.17.10
-  port: 10050
-  group: RAIZ-Coatepec
-  templates: ["{{ zabbix_plantilla_linux }}"]
-- name: ben-coa-nas01
-  ip: 10.10.17.11
-  port: 10050
-  group: RAIZ-Coatepec
-  templates: ["{{ zabbix_plantilla_linux }}"]
-- name: ben-hua-srv01
-  ip: 10.10.33.10
-  port: 10050
-  group: RAIZ-Huatusco
-  templates: ["{{ zabbix_plantilla_linux }}"]
-- name: ben-cor-dc01
-  ip: 10.10.49.10
-  port: 10050
-  group: RAIZ-Cordoba
-  templates: ["{{ zabbix_plantilla_windows }}"]
-- name: nube-app01
-  ip: 10.10.240.1
-  port: 10050
-  group: RAIZ-Nube
-  templates: ["{{ zabbix_plantilla_linux }}"]
+  - name: hq-xal-mon01
+    ip: "{{ zabbix_server_ip }}"
+    port: 10050
+    group: RAIZ-Xalapa
+    templates: ["{{ zabbix_plantilla_linux }}", Zabbix server health]
+  - name: hq-xal-idp01
+    ip: 10.10.1.11
+    port: 10050
+    group: RAIZ-Xalapa
+    templates: ["{{ zabbix_plantilla_linux }}"]
+  - name: ben-coa-mail01
+    ip: 10.10.17.10
+    port: 10050
+    group: RAIZ-Coatepec
+    templates: ["{{ zabbix_plantilla_linux }}"]
+  - name: ben-coa-nas01
+    ip: 10.10.17.11
+    port: 10050
+    group: RAIZ-Coatepec
+    templates: ["{{ zabbix_plantilla_linux }}"]
+  - name: ben-hua-srv01
+    ip: 10.10.33.10
+    port: 10050
+    group: RAIZ-Huatusco
+    templates: ["{{ zabbix_plantilla_linux }}"]
+  - name: ben-cor-dc01
+    ip: 10.10.49.10
+    port: 10050
+    group: RAIZ-Cordoba
+    templates: ["{{ zabbix_plantilla_windows }}"]
+  - name: nube-app01
+    ip: 10.10.240.1
+    port: 10050
+    group: RAIZ-Nube
+    templates: ["{{ zabbix_plantilla_linux }}"]
 
 # Autorregistro de respaldo: un agente con HostMetadata "RAIZ-<SEDE> <SO>" se da
 # de alta solo. Se enlaza la MISMA plantilla pasiva que en el registro estático
 # para no duplicar claves de ítem si el host ya existía.
 zabbix_autoregistro:
-- so: Linux
-  template: "{{ zabbix_plantilla_linux }}"
-- so: Windows
-  template: "{{ zabbix_plantilla_windows }}"
+  - so: Linux
+    template: "{{ zabbix_plantilla_linux }}"
+  - so: Windows
+    template: "{{ zabbix_plantilla_windows }}"

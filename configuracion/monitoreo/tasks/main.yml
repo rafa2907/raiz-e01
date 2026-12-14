@@ -1,15 +1,16 @@
+---
 - name: Instalar paquetes de PostgreSQL, Zabbix Server, Frontend y Agente 2
   ansible.builtin.apt:
     name:
-    - postgresql
-    - python3-psycopg2
-    - zabbix-server-pgsql
-    - zabbix-frontend-php
-    - zabbix-agent2
-    # En Debian 13 Apache y el modulo PHP solo son "Recommends" del frontend.
-    - apache2
-    - libapache2-mod-php
-    - php-pgsql
+      - postgresql
+      - python3-psycopg2
+      - zabbix-server-pgsql
+      - zabbix-frontend-php
+      - zabbix-agent2
+      # En Debian 13 Apache y el modulo PHP solo son "Recommends" del frontend.
+      - apache2
+      - libapache2-mod-php
+      - php-pgsql
     state: present
     update_cache: true
 - name: Asegurar que PostgreSQL este activo y habilitado
@@ -46,6 +47,8 @@
 
 # Paquetes de Debian 13: el esquema vive en /usr/share/zabbix-server-pgsql/
 # y se importa en el orden schema -> images -> data (README.Debian).
+# Solo corre si el esquema no existe; cuando ya existe la tarea queda
+# "skipped" y por tanto nunca marca changed en ejecuciones posteriores.
 - name: Importar esquema inicial SQL de Zabbix en PostgreSQL
   become: true
   ansible.builtin.shell: >
@@ -54,31 +57,39 @@
     /usr/share/zabbix-server-pgsql/schema.sql.gz
     /usr/share/zabbix-server-pgsql/images.sql.gz
     /usr/share/zabbix-server-pgsql/data.sql.gz |
-    psql -v ON_ERROR_STOP=1 -h localhost -U "{{ zabbix_db_user }}" -d "{{ zabbix_db_name }}"
+    psql -v ON_ERROR_STOP=1 -h localhost
+    -U "{{ zabbix_db_user }}" -d "{{ zabbix_db_name }}"
   args:
     executable: /bin/bash
   environment:
     PGPASSWORD: '{{ zabbix_db_password }}'
+  register: zabbix_schema_import
+  changed_when: zabbix_schema_import.rc == 0
   when: zabbix_schema_check.stdout | trim == ''
   notify: Reiniciar zabbix-server
 
+# Contiene DBPassword: legible solo por root y por el grupo zabbix
+# (el servicio corre con User=zabbix / Group=zabbix).
 - name: Configurar Zabbix Server para apuntar a PostgreSQL
   ansible.builtin.lineinfile:
     path: /etc/zabbix/zabbix_server.conf
     regexp: ^{{ item.key }}=
     line: '{{ item.key }}={{ item.value }}'
     create: true
+    owner: root
+    group: zabbix
+    mode: '0640'
   loop:
-  - key: DBHost
-    value: localhost
-  - key: DBName
-    value: '{{ zabbix_db_name }}'
-  - key: DBUser
-    value: '{{ zabbix_db_user }}'
-  - key: DBPassword
-    value: '{{ zabbix_db_password }}'
-  - key: ListenIP
-    value: '{{ zabbix_server_ip }}'
+    - key: DBHost
+      value: localhost
+    - key: DBName
+      value: '{{ zabbix_db_name }}'
+    - key: DBUser
+      value: '{{ zabbix_db_user }}'
+    - key: DBPassword
+      value: '{{ zabbix_db_password }}'
+    - key: ListenIP
+      value: '{{ zabbix_server_ip }}'
   loop_control:
     label: '{{ item.key }}'
   no_log: true
@@ -128,7 +139,8 @@
   no_log: true
   notify: Reiniciar apache2
 
-- name: Eliminar copia obsoleta de configuracion del frontend (ruta no usada en Debian)
+# Ruta del paquete oficial de Zabbix; el frontend de Debian no la usa.
+- name: Eliminar copia obsoleta de configuracion del frontend
   ansible.builtin.file:
     path: /etc/zabbix/web/zabbix.conf.php
     state: absent
@@ -151,13 +163,16 @@
     regexp: ^{{ item.key }}=
     line: '{{ item.key }}={{ item.value }}'
     create: true
+    owner: root
+    group: root
+    mode: '0644'
   loop:
-  - key: Server
-    value: '{{ zabbix_server_ip }}'
-  - key: ServerActive
-    value: '{{ zabbix_server_ip }}'
-  - key: Hostname
-    value: '{{ inventory_hostname }}'
+    - key: Server
+      value: '{{ zabbix_server_ip }}'
+    - key: ServerActive
+      value: '{{ zabbix_server_ip }}'
+    - key: Hostname
+      value: '{{ inventory_hostname }}'
   notify: Reiniciar zabbix-agent2
 
 - name: Asegurar que Zabbix Agent 2 este activo y habilitado
@@ -175,18 +190,16 @@
     path: '{{ item }}'
     state: absent
   loop:
-  - /etc/zabbix/hosts_raiz.json
-  - /etc/zabbix/alertas_correo.conf
+    - /etc/zabbix/hosts_raiz.json
+    - /etc/zabbix/alertas_correo.conf
 
 - name: Dejar la cuenta Admin con la contrasena de .secrets/monitoreo.yml
   ansible.builtin.include_tasks: bootstrap_admin.yml
 
 - name: Instalar script de validacion y recuperacion automatica
   ansible.builtin.copy:
+    src: validar_recuperar_monitoreo.sh
     dest: /usr/local/bin/validar_recuperar_monitoreo.sh
+    owner: root
+    group: root
     mode: '0755'
-    content: "#!/usr/bin/env bash\nset -euo pipefail\nfor svc in postgresql zabbix-server\
-      \ zabbix-agent2; do\n  if systemctl is-active --quiet \"$svc\"; then\n    echo\
-      \ \"OK: $svc activo\"\n  else\n    echo \"ALERTA: $svc caido, intentando recuperar...\"\
-      \n    systemctl restart \"$svc\" && echo \"RECUPERADO: $svc\" || echo \"FALLO:\
-      \ $svc\"\n  fi\ndone\n"

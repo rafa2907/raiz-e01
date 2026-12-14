@@ -1,3 +1,4 @@
+---
 # Configuración de Zabbix por API con community.zabbix (conexión httpapi).
 # Se invoca desde la segunda play de configuracion/monitoreo.yml.
 - name: API | grupos de hosts por sede

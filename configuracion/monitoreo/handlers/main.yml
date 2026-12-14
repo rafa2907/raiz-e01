@@ -1,3 +1,4 @@
+---
 - name: Reiniciar zabbix-server
   ansible.builtin.service:
     name: zabbix-server

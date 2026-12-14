@@ -1,3 +1,4 @@
+---
 # Deja la cuenta Admin con la contraseña de .secrets/monitoreo.yml.
 # Idempotente: si la contraseña de .secrets ya funciona, no cambia nada.
 # Si no, entra UNA vez con la de fábrica y la reemplaza.
@@ -21,7 +22,8 @@
   delay: 3
   until: >-
     zabbix_login_secreto.json is defined and
-    ('result' in zabbix_login_secreto.json or 'error' in zabbix_login_secreto.json)
+    ('result' in zabbix_login_secreto.json or
+     'error' in zabbix_login_secreto.json)
   no_log: true
 
 - name: Admin | sustituir la contraseña de fábrica (solo la primera vez)
@@ -48,8 +50,9 @@
     - name: Admin | ninguna contraseña funciona
       ansible.builtin.fail:
         msg: >-
-          La API rechazó la contraseña de {{ zabbix_secrets_file }} y también la de fábrica.
-          Revisar el archivo de secretos o restablecer Admin en la base de Zabbix.
+          La API rechazó la contraseña de {{ zabbix_secrets_file }}
+          y también la de fábrica. Revisar el archivo de secretos o
+          restablecer Admin en la base de Zabbix.
       when: zabbix_login_fabrica.json.result is not defined
 
     - name: Admin | obtener el identificador de la cuenta
