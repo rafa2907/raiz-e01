@@ -10,7 +10,7 @@ PORTAL_DIR := contenedores/portal
 
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
         nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy \
-        up destroy audit-secrets check-all
+        lab-vpn up destroy audit-secrets check-all
 
 help: ## Muestra los comandos disponibles
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -104,6 +104,9 @@ nube-loadtest: ## Ejecuta prueba de carga k6 contra Azure y actualiza informe
 
 nube-destroy: ## Destruye toda la infraestructura en Azure y guarda evidencia
 	@$(WITH_TOOLING) bash scripts/destruir_y_evidenciar_nube.sh
+
+lab-vpn: ## Instala y activa WireGuard en el nodo gateway del laboratorio
+	@$(WITH_TOOLING) ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook configuracion/lab_vpn.yml
 
 up: nube-up ## Punto de entrada único: construye la infraestructura desde cero
 

@@ -1,0 +1,26 @@
+---
+- name: Activar túnel WireGuard en el nodo gateway del laboratorio
+  hosts: localhost
+  connection: local
+  become: true
+  tasks:
+    - name: Instalar wireguard-tools en el nodo de laboratorio
+      ansible.builtin.apt:
+        name: wireguard-tools
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Copiar configuración wg-raiz-lab.conf a /etc/wireguard/wg-raiz.conf
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../.secrets/wireguard/wg-raiz-lab.conf"
+        dest: /etc/wireguard/wg-raiz.conf
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Habilitar e iniciar wg-quick@wg-raiz
+      ansible.builtin.systemd:
+        name: wg-quick@wg-raiz
+        enabled: true
+        state: started

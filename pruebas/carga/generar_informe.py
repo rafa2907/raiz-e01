@@ -26,10 +26,14 @@ def main() -> None:
     summary = json.loads(summary_file.read_text(encoding="utf-8"))
     metrics = summary.get("metrics", {})
 
-    reqs = metrics.get("http_reqs", {}).get("values", {})
-    dur = metrics.get("http_req_duration", {}).get("values", {})
-    failed = metrics.get("http_req_failed", {}).get("values", {})
-    vus_max = metrics.get("vus_max", {}).get("values", {}).get("max", 0)
+    reqs = metrics.get("http_reqs", {})
+    reqs = reqs.get("values", reqs)
+    dur = metrics.get("http_req_duration", {})
+    dur = dur.get("values", dur)
+    failed = metrics.get("http_req_failed", {})
+    failed = failed.get("values", failed)
+    vus_max_obj = metrics.get("vus_max", {})
+    vus_max = vus_max_obj.get("values", vus_max_obj).get("max", 0)
 
     total_reqs = int(reqs.get("count", 0))
     rps = float(reqs.get("rate", 0.0))
@@ -38,7 +42,7 @@ def main() -> None:
     p95 = float(dur.get("p(95)", 0.0))
     avg_ms = float(dur.get("avg", 0.0))
     max_ms = float(dur.get("max", 0.0))
-    fail_rate = float(failed.get("rate", 0.0)) * 100.0
+    fail_rate = float(failed.get("value", failed.get("rate", 0.0))) * 100.0
     ok_rate = max(0.0, 100.0 - fail_rate)
 
     # Gráfica 1: RPS y VUs máximos

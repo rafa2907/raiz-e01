@@ -40,4 +40,4 @@ flowchart LR
 | `80/tcp` | Internet (`*`) | `nube-app01` | Validación ACME Let's Encrypt y redirección a HTTPS |
 | `51820/udp` | Laboratorio | `nube-app01` | Túnel VPN WireGuard (`10.10.240.0/24`) |
 | `22/tcp` | IP/32 del operador | `nube-app01` | Administración SSH con llave Ed25519 |
-| `10050/tcp` | Solo interfaz `wg0` | `zabbix-agent2` | Recolección de métricas por Zabbix (`10.10.1.20`) |
+| `10050/tcp` | Solo interfaz `wg0` | `zabbix-agent2` | Recolección de métricas por Zabbix (`10.10.1.12`) |
