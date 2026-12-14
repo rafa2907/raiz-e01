@@ -1,0 +1,48 @@
+# Inventario de pruebas del Integrante C (Córdoba / Huatusco / monitoreo).
+# No contiene secretos: usuarios, IPs y llaves se pueden sobrescribir por entorno.
+#
+# Uso:
+#   ANSIBLE_CONFIG=configuracion/ansible.cfg \
+#   ansible-playbook -i configuracion/inventarios/integrante_c.yml configuracion/monitoreo.yml
+#
+# Variables de entorno (todas opcionales; el valor por defecto es el plan 10.10.0.0/16):
+#   RAIZ_C_MON_HOST   IP de SSH de hq-xal-mon01        (def. 10.10.1.12)
+#   RAIZ_C_ZBX_IP     IP en la que escucha Zabbix      (def. 10.10.1.12; debe existir en la VM)
+#   RAIZ_C_HUA_HOST   IP de SSH de ben-hua-srv01       (def. 10.10.33.10)
+#   RAIZ_C_COR_HOST   IP de WinRM de ben-cor-dc01      (def. 10.10.49.10)
+#   RAIZ_C_SSH_USER   usuario SSH de los nodos Linux   (def. ansible)
+#   RAIZ_C_SSH_KEY    llave privada SSH                (def. .secrets/ssh/raiz_nube_ed25519)
+#   RAIZ_C_WIN_USER   usuario WinRM de Windows         (def. Administrator)
+#   RAIZ_C_WIN_PASS   contraseña WinRM (nunca en Git)
+all:
+  vars:
+    ansible_user: "{{ lookup('env', 'RAIZ_C_SSH_USER') | default('ansible', true) }}"
+    ansible_ssh_private_key_file: >-
+      {{ lookup('env', 'RAIZ_C_SSH_KEY')
+         | default(inventory_dir ~ '/../../.secrets/ssh/raiz_nube_ed25519', true) }}
+  children:
+    monitoreo:
+      hosts:
+        hq-xal-mon01:
+          ansible_host: "{{ lookup('env', 'RAIZ_C_MON_HOST') | default('10.10.1.12', true) }}"
+          # ListenIP de zabbix_server y Server/ServerActive de los agentes.
+          zabbix_server_ip: "{{ lookup('env', 'RAIZ_C_ZBX_IP') | default('10.10.1.12', true) }}"
+    huatusco:
+      hosts:
+        ben-hua-srv01:
+          ansible_host: "{{ lookup('env', 'RAIZ_C_HUA_HOST') | default('10.10.33.10', true) }}"
+    cordoba:
+      hosts:
+        ben-cor-dc01:
+          ansible_host: "{{ lookup('env', 'RAIZ_C_COR_HOST') | default('10.10.49.10', true) }}"
+          ansible_connection: winrm
+          ansible_port: 5985
+          ansible_winrm_scheme: http
+          ansible_winrm_transport: ntlm
+          ansible_user: "{{ lookup('env', 'RAIZ_C_WIN_USER') | default('Administrator', true) }}"
+          ansible_password: "{{ lookup('env', 'RAIZ_C_WIN_PASS') }}"
+    # Nodos donde el rol de agente (Fase 2.2) instalará Zabbix Agent 2.
+    agentes_zabbix:
+      children:
+        huatusco:
+        cordoba:
