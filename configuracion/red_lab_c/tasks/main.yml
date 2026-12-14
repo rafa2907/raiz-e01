@@ -1,0 +1,60 @@
+---
+# Nombre e IP fija del plan 10.10.0.0/16 en la red interna (raiz-lan) de
+# los nodos Linux del Integrante C. Deja lo mismo que el script de arranque
+# de la instalación, así que en una VM recién creada no hay cambios.
+# Requisito de Ansible: sin python3-apt el módulo apt no puede simular en
+# --check. Se instala también en modo check (solo este paquete, solo si falta).
+- name: Red | requisito de Ansible (python3-apt)
+  ansible.builtin.apt:
+    name: python3-apt
+    state: present
+    install_recommends: false
+  check_mode: false
+
+- name: Red | leer la definición de VMs del Integrante C
+  ansible.builtin.include_vars:
+    file: "{{ red_lab_c_def }}"
+    name: red_lab_c
+
+- name: Red | datos de este nodo
+  ansible.builtin.set_fact:
+    red_lab_c_vm: >-
+      {{ red_lab_c.lab_vms
+         | selectattr('name', 'equalto', inventory_hostname) | first }}
+    red_lab_c_iface: "{{ red_lab_c.lab_network.iface_lan }}"
+    red_lab_c_prefijo: "{{ red_lab_c.lab_network.prefijo }}"
+    red_lab_c_fqdn: >-
+      {{ inventory_hostname }}.{{ red_lab_c.lab_defaults.dominio }}
+
+- name: Red | nombre del nodo según el plan
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Red | nombre completo en /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1\t{{ red_lab_c_fqdn }}\t{{ inventory_hostname }}"
+    insertafter: '^127\.0\.0\.1\s'
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Red | IP fija del plan en la red interna
+  ansible.builtin.template:
+    src: raiz-lan.j2
+    dest: /etc/network/interfaces.d/raiz-lan
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Aplicar red raiz-lan
+
+- name: Red | aplicar cambios antes de continuar
+  ansible.builtin.meta: flush_handlers
+
+- name: Red | la IP del plan está activa
+  ansible.builtin.command: ip -4 -o addr show {{ red_lab_c_iface }}
+  register: red_lab_c_ip
+  changed_when: false
+  failed_when: >-
+    (red_lab_c_vm.ip ~ '/' ~ red_lab_c_prefijo) not in red_lab_c_ip.stdout

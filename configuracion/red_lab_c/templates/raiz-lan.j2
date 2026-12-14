@@ -1,0 +1,4 @@
+# Administrado por RAIZ (Integrante C): red interna del laboratorio
+auto {{ red_lab_c_iface }}
+iface {{ red_lab_c_iface }} inet static
+    address {{ red_lab_c_vm.ip }}/{{ red_lab_c_prefijo }}

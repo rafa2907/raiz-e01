@@ -1,46 +1,79 @@
-# Inventario de pruebas del Integrante C (Córdoba / Huatusco / monitoreo).
-# No contiene secretos: usuarios, IPs y llaves se pueden sobrescribir por entorno.
+---
+# Inventario del laboratorio del Integrante C (Córdoba/Huatusco/monitoreo).
+# No contiene secretos: llaves y contraseñas viven en .secrets/lab-c/ (fuera
+# de Git) y las crea scripts/generar-secretos-lab-c.sh.
+#
+# Las VMs se crean con aprovisionamiento/laboratorio/scripts/vm-lab-c.sh y
+# se alcanzan desde este host por reenvíos NAT en 127.0.0.1 (red-y-vms.yml).
+# La huella SSH se verifica contra .secrets/lab-c/known_hosts (llaves de
+# host pregeneradas); nunca se acepta a ciegas.
 #
 # Uso:
-#   ANSIBLE_CONFIG=configuracion/ansible.cfg \
-#   ansible-playbook -i configuracion/inventarios/integrante_c.yml configuracion/monitoreo.yml
+#   make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-config
 #
-# Variables de entorno (todas opcionales; el valor por defecto es el plan 10.10.0.0/16):
-#   RAIZ_C_MON_HOST   IP de SSH de hq-xal-mon01        (def. 10.10.1.12)
-#   RAIZ_C_ZBX_IP     IP en la que escucha Zabbix      (def. 10.10.1.12; debe existir en la VM)
-#   RAIZ_C_HUA_HOST   IP de SSH de ben-hua-srv01       (def. 10.10.33.10)
-#   RAIZ_C_COR_HOST   IP de WinRM de ben-cor-dc01      (def. 10.10.49.10)
-#   RAIZ_C_SSH_USER   usuario SSH de los nodos Linux   (def. ansible)
-#   RAIZ_C_SSH_KEY    llave privada SSH                (def. .secrets/ssh/raiz_nube_ed25519)
-#   RAIZ_C_WIN_USER   usuario WinRM de Windows         (def. Administrator)
-#   RAIZ_C_WIN_PASS   contraseña WinRM (nunca en Git)
+# Variables de entorno opcionales (pruebas contra otro destino):
+#   RAIZ_C_MON_HOST / RAIZ_C_MON_PORT  SSH de hq-xal-mon01  (127.0.0.1:2212)
+#   RAIZ_C_ZBX_IP                      ListenIP de Zabbix    (10.10.1.12)
+#   RAIZ_C_ZBX_API_PORT                frontend reenviado    (18012)
+#   RAIZ_C_HUA_HOST / RAIZ_C_HUA_PORT  SSH de ben-hua-srv01 (127.0.0.1:2233)
+#   RAIZ_C_COR_HOST / RAIZ_C_COR_PORT  WinRM ben-cor-dc01   (127.0.0.1:55985)
+#   RAIZ_C_SSH_USER / RAIZ_C_SSH_KEY   usuario y llave SSH
+#   RAIZ_C_KNOWN_HOSTS                 archivo known_hosts
+#   RAIZ_C_WIN_USER / RAIZ_C_WIN_PASS  credenciales WinRM
 all:
   vars:
-    ansible_user: "{{ lookup('env', 'RAIZ_C_SSH_USER') | default('ansible', true) }}"
+    raiz_c_secretos: "{{ inventory_dir }}/../../.secrets/lab-c"
+    ansible_user: >-
+      {{ lookup('env', 'RAIZ_C_SSH_USER') | default('ansible', true) }}
     ansible_ssh_private_key_file: >-
       {{ lookup('env', 'RAIZ_C_SSH_KEY')
-         | default(inventory_dir ~ '/../../.secrets/ssh/raiz_nube_ed25519', true) }}
+         | default(raiz_c_secretos ~ '/ssh/raiz_lab_ed25519', true) }}
+    # Prevalece sobre host_key_checking = False de configuracion/ansible.cfg.
+    ansible_host_key_checking: true
+    ansible_ssh_common_args: >-
+      -o UserKnownHostsFile={{ lookup('env', 'RAIZ_C_KNOWN_HOSTS')
+         | default(raiz_c_secretos ~ '/known_hosts', true) }}
+      -o HostKeyAlgorithms=ssh-ed25519
+      -o IdentitiesOnly=yes
   children:
     monitoreo:
       hosts:
         hq-xal-mon01:
-          ansible_host: "{{ lookup('env', 'RAIZ_C_MON_HOST') | default('10.10.1.12', true) }}"
+          ansible_host: >-
+            {{ lookup('env', 'RAIZ_C_MON_HOST') | default('127.0.0.1', true) }}
+          ansible_port: >-
+            {{ lookup('env', 'RAIZ_C_MON_PORT') | default('2212', true) }}
           # ListenIP de zabbix_server y Server/ServerActive de los agentes.
-          zabbix_server_ip: "{{ lookup('env', 'RAIZ_C_ZBX_IP') | default('10.10.1.12', true) }}"
+          zabbix_server_ip: >-
+            {{ lookup('env', 'RAIZ_C_ZBX_IP') | default('10.10.1.12', true) }}
+          # Puerto con el que este host llega al frontend (reenvío NAT a :80).
+          zabbix_api_port: >-
+            {{ lookup('env', 'RAIZ_C_ZBX_API_PORT') | default('18012', true) }}
     huatusco:
       hosts:
         ben-hua-srv01:
-          ansible_host: "{{ lookup('env', 'RAIZ_C_HUA_HOST') | default('10.10.33.10', true) }}"
+          ansible_host: >-
+            {{ lookup('env', 'RAIZ_C_HUA_HOST') | default('127.0.0.1', true) }}
+          ansible_port: >-
+            {{ lookup('env', 'RAIZ_C_HUA_PORT') | default('2233', true) }}
     cordoba:
       hosts:
         ben-cor-dc01:
-          ansible_host: "{{ lookup('env', 'RAIZ_C_COR_HOST') | default('10.10.49.10', true) }}"
+          ansible_host: >-
+            {{ lookup('env', 'RAIZ_C_COR_HOST') | default('127.0.0.1', true) }}
+          ansible_port: >-
+            {{ lookup('env', 'RAIZ_C_COR_PORT') | default('55985', true) }}
           ansible_connection: winrm
-          ansible_port: 5985
           ansible_winrm_scheme: http
           ansible_winrm_transport: ntlm
-          ansible_user: "{{ lookup('env', 'RAIZ_C_WIN_USER') | default('Administrator', true) }}"
-          ansible_password: "{{ lookup('env', 'RAIZ_C_WIN_PASS') }}"
+          ansible_user: >-
+            {{ lookup('env', 'RAIZ_C_WIN_USER')
+               | default('Administrator', true) }}
+          ansible_password: >-
+            {{ lookup('env', 'RAIZ_C_WIN_PASS')
+               | default(lookup('file',
+                                raiz_c_secretos ~ '/windows_admin_password',
+                                errors='ignore'), true) }}
     # Nodos donde el rol de agente (Fase 2.2) instalará Zabbix Agent 2.
     agentes_zabbix:
       children:

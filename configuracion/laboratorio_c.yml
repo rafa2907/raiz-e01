@@ -1,0 +1,12 @@
+---
+# Punto de entrada de configuración del Integrante C (lo invoca
+# aprovisionamiento/laboratorio/Makefile.cordoba): red fija y monitoreo.
+- name: Red del laboratorio en los nodos Linux del Integrante C
+  hosts: monitoreo:huatusco
+  become: true
+  gather_facts: false
+  roles:
+    - role: red_lab_c
+
+- name: Monitoreo Zabbix
+  ansible.builtin.import_playbook: monitoreo.yml

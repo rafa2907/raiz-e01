@@ -1,0 +1,6 @@
+---
+- name: Aplicar red raiz-lan
+  ansible.builtin.shell: >-
+    ifdown --force {{ red_lab_c_iface }} 2>/dev/null;
+    ifup {{ red_lab_c_iface }}
+  changed_when: true

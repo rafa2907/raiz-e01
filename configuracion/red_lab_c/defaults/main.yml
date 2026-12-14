@@ -1,0 +1,4 @@
+---
+# Definición única de las VMs del Integrante C (IP, prefijo e interfaz).
+red_lab_c_def: >-
+  {{ playbook_dir }}/../aprovisionamiento/laboratorio/red-y-vms.yml
