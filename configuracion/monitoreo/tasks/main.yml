@@ -22,6 +22,94 @@
     lc_collate: C.UTF-8
     lc_ctype: C.UTF-8
     template: template0
+- name: Crear usuario zabbix en PostgreSQL
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: '{{ zabbix_db_user }}'
+    password: '{{ zabbix_db_password }}'
+    role_attr_flags: LOGIN
+  notify: Reiniciar zabbix-server
+
+- name: Verificar si el esquema de Zabbix ya existe en PostgreSQL
+  become: true
+  become_user: postgres
+  ansible.builtin.shell: >
+    psql -d "{{ zabbix_db_name }}" -tAc
+    "SELECT to_regclass('public.users');"
+  register: zabbix_schema_check
+  changed_when: false
+
+- name: Importar esquema inicial SQL de Zabbix en PostgreSQL
+  become: true
+  ansible.builtin.shell: >
+    set -o pipefail &&
+    zcat /usr/share/zabbix-sql-scripts/postgresql/server.sql.gz |
+    PGPASSWORD="{{ zabbix_db_password }}" psql -h localhost -U "{{ zabbix_db_user }}" -d "{{ zabbix_db_name }}"
+  args:
+    executable: /bin/bash
+  when: zabbix_schema_check.stdout | trim == ''
+  notify: Reiniciar zabbix-server
+
+- name: Configurar DBPassword en zabbix_server.conf
+  ansible.builtin.lineinfile:
+    path: /etc/zabbix/zabbix_server.conf
+    regexp: ^DBPassword=
+    line: 'DBPassword={{ zabbix_db_password }}'
+    create: true
+  notify: Reiniciar zabbix-server
+
+- name: Asegurar directorio de configuracion web de Zabbix
+  ansible.builtin.file:
+    path: /etc/zabbix/web
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: '0750'
+
+- name: Escribir configuracion PHP del frontend de Zabbix
+  ansible.builtin.copy:
+    dest: /etc/zabbix/web/zabbix.conf.php
+    owner: www-data
+    group: www-data
+    mode: '0640'
+    content: |
+      <?php
+      $DB['TYPE']     = 'POSTGRESQL';
+      $DB['SERVER']   = '127.0.0.1';
+      $DB['PORT']     = '5432';
+      $DB['DATABASE'] = '{{ zabbix_db_name }}';
+      $DB['USER']     = '{{ zabbix_db_user }}';
+      $DB['PASSWORD'] = '{{ zabbix_db_password }}';
+      $DB['SCHEMA']   = '';
+      $DB['ENCRYPTION'] = false;
+      $DB['KEY_FILE']   = '';
+      $DB['CERT_FILE']  = '';
+      $DB['CA_FILE']    = '';
+      $DB['VERIFY_HOST'] = false;
+      $DB['CIPHER_LIST'] = '';
+      $DB['DOUBLE_BYTE'] = false;
+      $DB['VAULT_URL'] = '';
+      $DB['VAULT_DB_PATH'] = '';
+      $DB['VAULT_TOKEN'] = '';
+      $DB['VAULT_CERT_FILE'] = '';
+      $DB['VAULT_KEY_FILE'] = '';
+      $DB['VAULT_CACHE'] = false;
+      $ZBX_SERVER      = '{{ zabbix_server_ip }}';
+      $ZBX_SERVER_PORT = '10051';
+      $ZBX_SERVER_NAME = '{{ zabbix_server_hostname }}';
+      $IMAGE_FORMAT_PNG = IMAGE_FORMAT_PNG;
+      ?>
+  notify: Reiniciar apache2
+
+- name: Asegurar que Apache este activo y habilitado
+  ansible.builtin.service:
+    name: apache2
+    state: started
+    enabled: true
+
+- name: Forzar aplicacion de handlers antes de consultar API de Zabbix
+  ansible.builtin.meta: flush_handlers
 - name: Configurar Zabbix Server para apuntar a PostgreSQL
   ansible.builtin.lineinfile:
     path: /etc/zabbix/zabbix_server.conf
@@ -70,9 +158,37 @@
       ALERT_FROM={{ zabbix_alert_email_from }}
 
       '
+- name: Obtener token de autenticacion en Zabbix API JSON-RPC
+  ansible.builtin.uri:
+    url: http://127.0.0.1/zabbix/api_jsonrpc.php
+    method: POST
+    body_format: json
+    body:
+      jsonrpc: '2.0'
+      method: user.login
+      params:
+        username: '{{ zabbix_admin_user }}'
+        password: '{{ zabbix_admin_password }}'
+      id: 1
+    register: zabbix_login_resp
+    retries: 10
+    delay: 3
+    until: zabbix_login_resp.status == 200 and (zabbix_login_resp.json.result is defined)
+    failed_when: false
+  when: zabbix_api_token | default('') | length == 0
+
+- name: Guardar zabbix_api_token obtenido por login
+  ansible.builtin.set_fact:
+    zabbix_api_token: '{{ zabbix_login_resp.json.result }}'
+  when:
+    - zabbix_api_token | default('') | length == 0
+    - zabbix_login_resp.json is defined
+    - zabbix_login_resp.json.result is defined
+    - zabbix_login_resp.json.result | length > 0
+
 - name: Registrar hosts en Zabbix Server via API JSON-RPC si hay token
   ansible.builtin.uri:
-    url: http://{{ zabbix_server_ip }}/zabbix/api_jsonrpc.php
+    url: http://127.0.0.1/zabbix/api_jsonrpc.php
     method: POST
     body_format: json
     body:

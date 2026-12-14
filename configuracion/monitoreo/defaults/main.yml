@@ -21,3 +21,8 @@ zabbix_monitored_hosts:
   port: 10050
   os_type: linux
   group: RAIZ-Huatusco
+
+zabbix_db_password: "{{ lookup('env', 'ZABBIX_DB_PASSWORD') | default('zabbix_dev_pass', true) }}"
+zabbix_admin_user: Admin
+zabbix_admin_password: "{{ lookup('env', 'ZABBIX_ADMIN_PASSWORD') | default('zabbix', true) }}"
+zabbix_api_token: ""
