@@ -22,7 +22,13 @@ zabbix_monitored_hosts:
   os_type: linux
   group: RAIZ-Huatusco
 
-zabbix_db_password: "{{ lookup('env', 'ZABBIX_DB_PASSWORD') | default('zabbix_dev_pass', true) }}"
+# --- Secretos ---------------------------------------------------------------
+# zabbix_db_password y zabbix_admin_password NO tienen valor por defecto: se
+# cargan desde este archivo (fuera de Git) y el rol se detiene si falta.
+# Generarlo con: scripts/generar-secretos-monitoreo.sh
+zabbix_secrets_file: "{{ playbook_dir }}/../.secrets/monitoreo.yml"
+zabbix_secret_min_len: 16
 zabbix_admin_user: Admin
-zabbix_admin_password: "{{ lookup('env', 'ZABBIX_ADMIN_PASSWORD') | default('zabbix', true) }}"
-zabbix_api_token: ""
+# Contraseña de fábrica de Zabbix: solo se usa una vez para cambiarla.
+zabbix_admin_password_fabrica: zabbix
+zabbix_api_url_path: zabbix

@@ -169,79 +169,18 @@
 - name: Forzar aplicacion de handlers antes de consultar API de Zabbix
   ansible.builtin.meta: flush_handlers
 
-- name: Registrar definicion de hosts Linux, Windows y nube para alta en Zabbix
-  ansible.builtin.copy:
-    dest: /etc/zabbix/hosts_raiz.json
-    mode: '0640'
-    content: '{{ zabbix_monitored_hosts | to_nice_json }}
+# Archivos de fases anteriores que Zabbix no lee; el registro real va por API.
+- name: Eliminar definiciones auxiliares obsoletas
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: absent
+  loop:
+  - /etc/zabbix/hosts_raiz.json
+  - /etc/zabbix/alertas_correo.conf
 
-      '
-- name: Registrar parametros de alertas por correo SMTP
-  ansible.builtin.copy:
-    dest: /etc/zabbix/alertas_correo.conf
-    mode: '0640'
-    content: 'SMTP_SERVER={{ zabbix_smtp_server }}
+- name: Dejar la cuenta Admin con la contrasena de .secrets/monitoreo.yml
+  ansible.builtin.include_tasks: bootstrap_admin.yml
 
-      SMTP_PORT={{ zabbix_smtp_port }}
-
-      ALERT_FROM={{ zabbix_alert_email_from }}
-
-      '
-- name: Obtener token de autenticacion en Zabbix API JSON-RPC
-  ansible.builtin.uri:
-    url: http://127.0.0.1/zabbix/api_jsonrpc.php
-    method: POST
-    body_format: json
-    body:
-      jsonrpc: '2.0'
-      method: user.login
-      params:
-        username: '{{ zabbix_admin_user }}'
-        password: '{{ zabbix_admin_password }}'
-      id: 1
-    status_code: 200
-  register: zabbix_login_resp
-  retries: 10
-  delay: 3
-  until: zabbix_login_resp.json is defined and zabbix_login_resp.json.result is defined
-  no_log: true
-  when: zabbix_api_token | default('') | length == 0
-
-- name: Guardar zabbix_api_token obtenido por login
-  ansible.builtin.set_fact:
-    zabbix_api_token: '{{ zabbix_login_resp.json.result }}'
-  no_log: true
-  when:
-    - zabbix_api_token | default('') | length == 0
-    - zabbix_login_resp.json is defined
-    - zabbix_login_resp.json.result is defined
-    - zabbix_login_resp.json.result | length > 0
-
-- name: Registrar hosts en Zabbix Server via API JSON-RPC si hay token
-  ansible.builtin.uri:
-    url: http://127.0.0.1/zabbix/api_jsonrpc.php
-    method: POST
-    body_format: json
-    body:
-      jsonrpc: '2.0'
-      method: host.create
-      params:
-        host: '{{ item.name }}'
-        interfaces:
-        - type: 1
-          main: 1
-          useip: 1
-          ip: '{{ item.ip }}'
-          dns: ''
-          port: '{{ item.port }}'
-        groups:
-        - groupid: '2'
-      auth: '{{ zabbix_api_token | default("") }}'
-      id: 1
-  loop: '{{ zabbix_monitored_hosts }}'
-  when: zabbix_api_token is defined and zabbix_api_token | length > 0
-  register: zabbix_host_reg
-  failed_when: false
 - name: Instalar script de validacion y recuperacion automatica
   ansible.builtin.copy:
     dest: /usr/local/bin/validar_recuperar_monitoreo.sh

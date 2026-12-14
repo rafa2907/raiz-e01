@@ -1,0 +1,110 @@
+# Deja la cuenta Admin con la contraseña de .secrets/monitoreo.yml.
+# Idempotente: si la contraseña de .secrets ya funciona, no cambia nada.
+# Si no, entra UNA vez con la de fábrica y la reemplaza.
+- name: Admin | probar acceso a la API con la contraseña de .secrets
+  ansible.builtin.uri:
+    url: "http://127.0.0.1/{{ zabbix_api_url_path }}/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    body:
+      jsonrpc: '2.0'
+      method: user.login
+      params:
+        username: '{{ zabbix_admin_user }}'
+        password: '{{ zabbix_admin_password }}'
+      id: 1
+    status_code: 200
+  register: zabbix_login_secreto
+  # La API responde JSON con "result" (acceso) o "error" (credencial rechazada);
+  # mientras el frontend arranca devuelve otra cosa y se reintenta.
+  retries: 10
+  delay: 3
+  until: >-
+    zabbix_login_secreto.json is defined and
+    ('result' in zabbix_login_secreto.json or 'error' in zabbix_login_secreto.json)
+  no_log: true
+
+- name: Admin | sustituir la contraseña de fábrica (solo la primera vez)
+  when:
+    - not ansible_check_mode
+    - zabbix_login_secreto.json.result is not defined
+  block:
+    - name: Admin | entrar con la contraseña de fábrica
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/{{ zabbix_api_url_path }}/api_jsonrpc.php"
+        method: POST
+        body_format: json
+        body:
+          jsonrpc: '2.0'
+          method: user.login
+          params:
+            username: '{{ zabbix_admin_user }}'
+            password: '{{ zabbix_admin_password_fabrica }}'
+          id: 1
+        status_code: 200
+      register: zabbix_login_fabrica
+      no_log: true
+
+    - name: Admin | ninguna contraseña funciona
+      ansible.builtin.fail:
+        msg: >-
+          La API rechazó la contraseña de {{ zabbix_secrets_file }} y también la de fábrica.
+          Revisar el archivo de secretos o restablecer Admin en la base de Zabbix.
+      when: zabbix_login_fabrica.json.result is not defined
+
+    - name: Admin | obtener el identificador de la cuenta
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/{{ zabbix_api_url_path }}/api_jsonrpc.php"
+        method: POST
+        body_format: json
+        headers:
+          Authorization: "Bearer {{ zabbix_login_fabrica.json.result }}"
+        body:
+          jsonrpc: '2.0'
+          method: user.get
+          params:
+            output: [userid]
+            filter: {username: '{{ zabbix_admin_user }}'}
+          id: 1
+        status_code: 200
+      register: zabbix_admin_get
+      failed_when: zabbix_admin_get.json.result | default([]) | length != 1
+      no_log: true
+
+    - name: Admin | cambiar la contraseña por la de .secrets
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/{{ zabbix_api_url_path }}/api_jsonrpc.php"
+        method: POST
+        body_format: json
+        headers:
+          Authorization: "Bearer {{ zabbix_login_fabrica.json.result }}"
+        body:
+          jsonrpc: '2.0'
+          method: user.update
+          params:
+            userid: '{{ zabbix_admin_get.json.result[0].userid }}'
+            current_passwd: '{{ zabbix_admin_password_fabrica }}'
+            passwd: '{{ zabbix_admin_password }}'
+          id: 1
+        status_code: 200
+      register: zabbix_admin_update
+      failed_when: zabbix_admin_update.json.result is not defined
+      changed_when: true
+      no_log: true
+
+    - name: Admin | confirmar acceso con la contraseña nueva
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/{{ zabbix_api_url_path }}/api_jsonrpc.php"
+        method: POST
+        body_format: json
+        body:
+          jsonrpc: '2.0'
+          method: user.login
+          params:
+            username: '{{ zabbix_admin_user }}'
+            password: '{{ zabbix_admin_password }}'
+          id: 1
+        status_code: 200
+      register: zabbix_login_confirmacion
+      failed_when: zabbix_login_confirmacion.json.result is not defined
+      no_log: true

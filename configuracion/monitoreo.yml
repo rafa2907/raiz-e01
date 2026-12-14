@@ -2,5 +2,16 @@
 - name: Configurar servidor y agentes de monitoreo Zabbix (Integrante C)
   hosts: monitoreo
   become: true
+  # Primero se validan los secretos en el nodo de control; solo después se
+  # conecta a la VM.
+  gather_facts: false
+  pre_tasks:
+    - name: Cargar y validar .secrets/monitoreo.yml
+      ansible.builtin.import_role:
+        name: monitoreo
+        tasks_from: secretos
+
+    - name: Recolectar hechos del nodo de monitoreo
+      ansible.builtin.setup:
   roles:
     - role: monitoreo
