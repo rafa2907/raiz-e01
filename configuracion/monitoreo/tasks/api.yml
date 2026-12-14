@@ -1,0 +1,48 @@
+# Configuración de Zabbix por API con community.zabbix (conexión httpapi).
+# Se invoca desde la segunda play de configuracion/monitoreo.yml.
+- name: API | grupos de hosts por sede
+  community.zabbix.zabbix_group:
+    host_groups: "{{ zabbix_host_groups }}"
+    state: present
+
+- name: API | registrar nodos con su plantilla e interfaz de agente
+  community.zabbix.zabbix_host:
+    host_name: "{{ item.name }}"
+    host_groups: ["{{ item.group }}"]
+    link_templates: "{{ item.templates }}"
+    status: enabled
+    state: present
+    interfaces:
+      - type: agent
+        main: 1
+        useip: 1
+        ip: "{{ item.ip }}"
+        dns: ""
+        port: "{{ item.port | string }}"
+  loop: "{{ zabbix_monitored_hosts }}"
+  loop_control:
+    label: "{{ item.name }} ({{ item.ip }})"
+
+- name: API | autorregistro de respaldo para agentes RAIZ
+  community.zabbix.zabbix_action:
+    name: "RAIZ autorregistro {{ item.so }}"
+    event_source: auto_registration
+    status: enabled
+    state: present
+    eval_type: and
+    conditions:
+      - type: host_metadata
+        operator: like
+        value: RAIZ-
+      - type: host_metadata
+        operator: like
+        value: "{{ item.so }}"
+    operations:
+      - type: add_host
+      - type: add_to_host_group
+        host_groups: [RAIZ-Autoregistro]
+      - type: link_to_template
+        templates: ["{{ item.template }}"]
+  loop: "{{ zabbix_autoregistro }}"
+  loop_control:
+    label: "{{ item.so }} -> {{ item.template }}"

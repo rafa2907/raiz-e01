@@ -5,22 +5,6 @@ zabbix_db_user: zabbix
 zabbix_smtp_server: ben-coa-mail01
 zabbix_smtp_port: 25
 zabbix_alert_email_from: monitoreo@litoralcafe.mx
-zabbix_monitored_hosts:
-- name: nube-app01
-  ip: 10.10.240.1
-  port: 10050
-  os_type: linux
-  group: RAIZ-Nube
-- name: ben-cor-dc01
-  ip: 10.10.49.10
-  port: 10050
-  os_type: windows
-  group: RAIZ-Cordoba
-- name: ben-hua-srv01
-  ip: 10.10.33.10
-  port: 10050
-  os_type: linux
-  group: RAIZ-Huatusco
 
 # --- Secretos ---------------------------------------------------------------
 # zabbix_db_password y zabbix_admin_password NO tienen valor por defecto: se
@@ -31,4 +15,67 @@ zabbix_secret_min_len: 16
 zabbix_admin_user: Admin
 # Contraseña de fábrica de Zabbix: solo se usa una vez para cambiarla.
 zabbix_admin_password_fabrica: zabbix
+
+# --- API (community.zabbix, conexión httpapi) ------------------------------
 zabbix_api_url_path: zabbix
+zabbix_api_port: 80
+
+# --- Registro de nodos ------------------------------------------------------
+zabbix_plantilla_linux: Linux by Zabbix agent
+zabbix_plantilla_windows: Windows by Zabbix agent
+
+zabbix_host_groups:
+- RAIZ-Xalapa
+- RAIZ-Coatepec
+- RAIZ-Huatusco
+- RAIZ-Cordoba
+- RAIZ-Nube
+- RAIZ-Autoregistro
+
+# IPs del plan 10.10.0.0/16 (inventario/group_vars/all/principal.yml, nodos).
+# hq-xal-mon01 usa zabbix_server_ip para seguir a RAIZ_C_ZBX_IP en pruebas.
+zabbix_monitored_hosts:
+- name: hq-xal-mon01
+  ip: "{{ zabbix_server_ip }}"
+  port: 10050
+  group: RAIZ-Xalapa
+  templates: ["{{ zabbix_plantilla_linux }}", Zabbix server health]
+- name: hq-xal-idp01
+  ip: 10.10.1.11
+  port: 10050
+  group: RAIZ-Xalapa
+  templates: ["{{ zabbix_plantilla_linux }}"]
+- name: ben-coa-mail01
+  ip: 10.10.17.10
+  port: 10050
+  group: RAIZ-Coatepec
+  templates: ["{{ zabbix_plantilla_linux }}"]
+- name: ben-coa-nas01
+  ip: 10.10.17.11
+  port: 10050
+  group: RAIZ-Coatepec
+  templates: ["{{ zabbix_plantilla_linux }}"]
+- name: ben-hua-srv01
+  ip: 10.10.33.10
+  port: 10050
+  group: RAIZ-Huatusco
+  templates: ["{{ zabbix_plantilla_linux }}"]
+- name: ben-cor-dc01
+  ip: 10.10.49.10
+  port: 10050
+  group: RAIZ-Cordoba
+  templates: ["{{ zabbix_plantilla_windows }}"]
+- name: nube-app01
+  ip: 10.10.240.1
+  port: 10050
+  group: RAIZ-Nube
+  templates: ["{{ zabbix_plantilla_linux }}"]
+
+# Autorregistro de respaldo: un agente con HostMetadata "RAIZ-<SEDE> <SO>" se da
+# de alta solo. Se enlaza la MISMA plantilla pasiva que en el registro estático
+# para no duplicar claves de ítem si el host ya existía.
+zabbix_autoregistro:
+- so: Linux
+  template: "{{ zabbix_plantilla_linux }}"
+- so: Windows
+  template: "{{ zabbix_plantilla_windows }}"
