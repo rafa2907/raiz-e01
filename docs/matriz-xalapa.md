@@ -29,3 +29,12 @@
 El juego completo de evidencias locales se conserva en
 `~/Evidencias/raiz-xalapa/2026-11-28_20-03-49/`.
 [Selección revisada](evidencias/xalapa/README.md).
+
+## Correcciones del 14 de diciembre
+
+| Requisito | Evidencia nueva | Aceptación pendiente |
+|---|---|---|
+| U1, agente de Xalapa | Agent 2 activo y habilitado en VirtualBox, `agent.ping=1` y escucha en `10.10.1.11:10050`. nftables rechazó un origen ajeno. | C debe ejecutar el alta, asociar la plantilla y confirmar métricas y estado verde. `10.10.1.12:10051` no respondió en este laboratorio. |
+| U3, DNS de correo | BIND cargó las zonas del invitado. Consultas a `10.10.1.11` confirmaron A, PTR, MX, SPF y DMARC y resolvieron LDAP, SSO, Portal y Tienda en la vista de laboratorio. | TXT público DKIM de B, acuerdo sobre la zona interna y prueba entre sedes. |
+| U7, OIDC de producción | Ambos clientes activos en la API real de Keycloak con callbacks exactos. En el código real de D, `uprueba` abrió Portal y Tienda con una sola sesión LDAP, PKCE S256 y la CA de Xalapa. | D debe aportar orígenes públicos definitivos, ruta VPN y confianza de CA y repetir la prueba fuera del laboratorio. |
+| U8, ciclo de vida | VM limpia en VirtualBox. Segunda aplicación `ok=81 changed=0 failed=0` y validación `ok=18 failed=0 ignored=1`. VM, VDI e ISO retirados y UUID personales cotejados. | El único timeout fue al servidor Zabbix ausente. La delegación a `make up` y `make destroy` del equipo queda propuesta. |

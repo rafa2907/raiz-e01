@@ -65,3 +65,21 @@ Se reutilizaron `portal-app` y `portal-db` del [Compose de D](../contenedores/po
 | `tienda` | `https://tienda.lab.litoralcafe.mx/tienda/callback` |
 
 `uprueba` abrió el portal y luego Tienda con la misma sesión de Keycloak. Se observó el callback de cada cliente y `code_challenge_method=S256`. `mprueba` completó su primer TOTP. Las dos aplicaciones tienen nombres y clientes OIDC distintos y comparten el despliegue FastAPI. El ensayo fue local, sin la URL pública ni la conexión por VPN. Para el cierre, D debe proporcionar el nuevo despliegue público, DNS y CA verificables, callbacks exactos y una ruta de ida y vuelta hacia el emisor interno.
+
+## Configuración de los clientes reales
+
+En `origin/main` (`87a6c8d`), Azure calcula los dominios `trazabilidad.<IP con guiones>.sslip.io` y `tienda.<IP con guiones>.sslip.io` en `aprovisionamiento/nube/outputs.tf`. Usa los *outputs* HTTPS del despliegue vigente. Un cambio de IP requiere actualizar los dos orígenes y volver a aplicar Ansible. El emisor debe ser `https://sso.litoralcafe.mx/realms/litoralcafe`, resoluble y accesible por TLS tanto desde el navegador como desde el backend.
+
+En el archivo privado indicado por `XALAPA_VARS_FILE`, define `idp_oidc_produccion: true` y asigna los *outputs* reales a `idp_portal_origen` e `idp_tienda_origen`. Usa solo esquema, host y puerto HTTPS si aplica. Un origen vacío deja su cliente deshabilitado.
+
+| ID | Callback | Web Origin |
+|---|---|---|
+| `portal-trazabilidad` | `<idp_portal_origen>/auth/callback` | `idp_portal_origen` |
+| `tienda` | `<idp_tienda_origen>/tienda/callback` | `idp_tienda_origen` |
+
+Los clientes usan Authorization Code, PKCE S256 y secretos distintos de `vault_oidc_secretos`. Entrega los secretos a D por el canal privado del equipo. D debe inyectarlos en `OIDC_CLIENT_SECRET` y `OIDC_TIENDA_CLIENT_SECRET`, cargar la CA de Xalapa en `OIDC_CA_BUNDLE`, habilitar `OIDC_ENABLED` y desactivar `OIDC_DEMO_FALLBACK`. Su inventario de ejemplo aún declara `oidc_enabled=false`, y la plantilla fuerza el fallback a `true`. Las variables `OIDC_CLIENT_ID`, `OIDC_TIENDA_CLIENT_ID`, `OIDC_REDIRECT_URI`, `OIDC_TIENDA_REDIRECT_URI` y `OIDC_ISSUER_URL` deben coincidir con el contrato anterior.
+
+Este perfil deshabilita los clientes de prueba y omite la prueba de concesión directa en `make validar SEDE=xalapa`. La aceptación de producción requiere comprobar desde el navegador ambos callbacks HTTPS con una sola sesión LDAP y el reto TOTP de una cuenta administrativa. La prueba local existente se describe en la sección anterior.
+
+
+En la prueba del 14 de diciembre se aplicó ese perfil dentro de la VM VirtualBox. Los orígenes locales fueron `https://trazabilidad.lab.litoralcafe.mx:9443` y `https://tienda.lab.litoralcafe.mx:9443`. La API de Keycloak confirmó clientes activos, callbacks y orígenes exactos. El navegador validó la CA de Xalapa, observó PKCE S256 y abrió ambas aplicaciones con una sola autenticación LDAP de `uprueba`. El código real de D se desplegó sin tocar sus archivos en Git, con `OIDC_ENABLED=true` y `OIDC_DEMO_FALLBACK=false` en el entorno temporal. El envío al formulario de acceso local recibió 403. La cuenta administrativa de prueba `mprueba` completó el enrolamiento y respondió al reto TOTP en una nueva sesión.

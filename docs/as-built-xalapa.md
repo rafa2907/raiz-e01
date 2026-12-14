@@ -127,3 +127,14 @@ Comprueba UDP y TCP, cadena y nombre, emisor efectivo, política LDAP y OUs.
 Ejecutado desde `hq-xal-ws01` con salida 0. El invitado tenía rutas locales hacia Xalapa. Se repitió la prueba con 10.10.1.11 como resolutor efectivo del cliente y sin sus entradas estáticas para LDAP y SSO.
 La plantilla as-built de la Unidad 6 queda pendiente de localizar. Las
 plantillas de Proyecto Integrador localizadas pertenecen a Programación en Red.
+
+## Enlace entre sedes
+
+Xalapa conserva `10.10.1.11/24` en la red interna de VirtualBox `raiz-lan` y mantiene NAT para administración y salida. El contrato leído en `origin/main` sitúa a `hq-xal-mon01` en `10.10.1.12`. Coatepec usa `10.10.17.0/24` con correo en `.10` y NAS en `.11`. El inventario de referencia asigna `10.10.49.10` a Córdoba y `10.10.33.10` a Huatusco. La rama pública de C aún contiene una referencia divergente a `10.10.30.0/24` en `red-y-vms.yml`. Hay que confirmar redes, NIC LAN, DNS delegado de Córdoba y gateways antes de probar comunicación fuera de Xalapa.
+
+| Diseño | Ventaja | Cambios y límites |
+|---|---|---|
+| `/24` por sede con enrutamiento | Representa sedes separadas y permite aplicar ACL por enlace | Acordar gateway para cada VLAN o red interna, retorno, reenvío IP y reglas de DNS, LDAPS, SMTP y Zabbix. Compartir `raiz-lan` con prefijos distintos no crea rutas. |
+| `/16` en una sola LAN de laboratorio | Simplifica alcance directo en el mismo dominio L2 | Cambiar prefijos de forma coordinada en cada VM, revisar ACL y proteger el segmento compartido. Sigue necesitando ruta a la nube. |
+
+Para la entrega se recomienda conservar los `/24` y acordar el enrutamiento por escrito. D genera la configuración del par WireGuard de laboratorio `10.10.240.2/24`, con túnel a `10.10.240.1` y red Azure `10.20.0.0/16`. Hace falta aplicar el perfil en el router o nodo de laboratorio acordado y comprobar rutas de regreso, reenvío, ACL y resolución de `sso.litoralcafe.mx`. El DNS de Xalapa conserva la resolución de nombres internos y el reenvío condicional existente a Córdoba.

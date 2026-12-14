@@ -39,3 +39,27 @@ Consulta [los resultados de diciembre](estado-xalapa.md) y la [matriz](matriz-xa
 | Restauración LDAP en directorio separado | 0.2 s |
 
 Se midieron en el mismo invitado de pruebas con QEMU/KVM. El tiempo de restauración incluye las consultas de aceptación de una copia pequeña. El [registro](evidencias/xalapa/ciclo-2026-12-11.md) documenta el método y la validación posterior. La restauración conjunta desde NAS o nube permanece pendiente. En la continuación con VirtualBox, la reconstrucción de Xalapa desde la limpieza hasta validación completa tomó **406.8 s**. La limpieza inicial tomó 5.6 s y la creación de VM nueva y sus servicios 401.2 s. Se reconstruyó desde código con caché Debian y sin importar datos anteriores. Consulta los [UUID y recaps](evidencias/xalapa/ciclo-2026-12-11.md#continuación-en-virtualbox).
+
+## Monitoreo y correo
+
+- `make xalapa-up` y `make xalapa-destroy CONFIRMAR_BORRADO_VM=SI` delegan al mismo controlador que `make crear SEDE=xalapa` y `make destruir SEDE=xalapa`. Para un punto de entrada común, se propone que el equipo haga delegar `up` y `destroy` a estos objetivos según el alcance solicitado. En `main`, hoy delegan exclusivamente a Azure. La destrucción de Xalapa conserva la confirmación y el control por UUID.
+- `XALAPA_VARS_FILE=/ruta/privada/ajustes.yml make xalapa-up` aplica variables propias en Ansible. Si contiene secretos, usa un archivo cifrado con el mismo Vault del inventario de Xalapa. Reutiliza el archivo al validar y en la segunda pasada.
+- Si se va a compartir `raiz-lan`, proporciona en `XALAPA_PARES_VBOX` los UUID de las VMs RAÍZ autorizadas, separados por espacios. El controlador exige también que sus nombres sean nodos previstos del proyecto. Para la prueba aislada, deja la variable vacía.
+- El agente escucha en `10.10.1.11:10050`, acepta pasivas de `xal_zabbix_server` y contacta `10.10.1.12:10051` para activas. La NIC NAT queda fuera de la escucha. La unidad `raiz-xal-zabbix-firewall` instala una tabla propia de nftables que descarta entrada a `10.10.1.11:10050/TCP` de cualquier origen distinto del servidor declarado. La tabla no modifica las reglas de Docker. El controlador no abre puertos de Zabbix al anfitrión.
+- C debe agregar `{name: hq-xal-idp01, ip: 10.10.1.11, port: 10050, os_type: linux, group: RAIZ-Xalapa}` a `zabbix_monitored_hosts` de su despliegue y ejecutar su mecanismo de registro contra `hq-xal-mon01` con credenciales custodiadas. El alta existente por API no enlaza plantillas y requiere verificar el resultado JSON-RPC. C debe asociar la plantilla Linux acorde a los chequeos activos o pasivos y comprobar el estado y los últimos datos. El alta y estado verde dependen del servidor.
+- El DNS mantiene A de `mail.litoralcafe.mx` y A/PTR interno de `ben-coa-mail01`. `dns_correo_zona_apex: true` activa MX, SPF y DMARC en la vista interna de `litoralcafe.mx`. Una zona autoritativa interna oculta los nombres públicos de ese dominio que no se declaren. Úsala en el laboratorio aislado o tras inventariar y reflejar los nombres públicos necesarios. `dns_correo_publicos_adicionales` permite definir los registros A que deban conservarse. Las zonas específicas de SSO y correo y los dominios externos `sslip.io` siguen resolviendo aparte.
+- B debe entregar el TXT público de `/etc/raiz/dns-correo-litoralcafe.mx.zone` o `raiz2026.txt`. Usar el selector confirmado en `dns_correo_dkim_selector` y la concatenación del valor `p=` en `dns_correo_dkim_publica`. B debe confirmar también el IP emisor real, dominio, destino MX y buzón de reportes DMARC si cambia su contrato. El TXT se omite mientras falta la clave pública. La publicación en el DNS público requiere la zona y autorización de su titular.
+
+Propuesta para revisión del equipo, en sustitución de las dos declaraciones del Makefile compartido:
+
+```make
+ifeq ($(SEDE),xalapa)
+up: xalapa-up
+destroy: xalapa-destroy
+else
+up: nube-up
+destroy: nube-destroy
+endif
+```
+
+El valor vacío conserva el alcance Azure actual. La delegación de B y C y el orden completo dependen del inventario y de la topología común aún por acordar.

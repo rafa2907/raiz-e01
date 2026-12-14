@@ -58,3 +58,7 @@ El directorio privado de la instancia es `${XDG_STATE_HOME:-$HOME/.local/state}/
 - [Políticas y ciclo de vida](politicas-identidad.md)
 - [Evidencias](evidencias/xalapa/README.md)
 - [Declaración de IA](declaracion-ia.md)
+
+## Entrada independiente e integración
+
+`make xalapa-up` y `make xalapa-destroy CONFIRMAR_BORRADO_VM=SI` usan el mismo controlador de Xalapa. Conserva los objetivos `validar`, `estado` y `recuperar` con `SEDE=xalapa`. Consulta el [runbook](runbook-xalapa.md) para pasar ajustes de producción, habilitar la zona privada de correo y coordinar el registro con C. El [estado de integración](estado-xalapa.md#integración-revisada-el-14-de-diciembre-de-2026) contiene el alcance de la última prueba.

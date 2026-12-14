@@ -64,3 +64,5 @@ el destino cifrado y con TI una restauración aislada con verificación de OTP.
 
 
 Los servicios consumen la configuración derivada del Vault en el invitado. El directorio de ejecución de Keycloak y PostgreSQL tiene modo 0700 para root. Esto impide que una cuenta local con el mismo UID numérico que el contenedor lea el realm de arranque o la llave TLS a través del sistema de archivos del invitado. Los archivos de ejecución siguen necesitando protección de disco.
+
+En el perfil OIDC de producción, Portal y Tienda usan clientes confidenciales con Authorization Code y PKCE S256. Se deshabilitan los clientes de prueba y se mantienen los flujos LDAP, grupos y TOTP de la política del realm. Los callbacks y orígenes requieren HTTPS exacto y los secretos de clientes se custodian por separado en Vault.

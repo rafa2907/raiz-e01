@@ -24,3 +24,17 @@ El conjunto completo y las salidas con los códigos de retorno se conservan en
 ## Ejecución del 11 de diciembre
 
 [Registro compacto del aprovisionamiento, idempotencia, SSO, MFA, recuperación y limpieza](ciclo-2026-12-11.md). El registro incluye la continuación en VirtualBox, los UUID, Portal y Tienda con OIDC, y el tiempo de reconstrucción. Los resultados de diciembre se tomaron como texto de terminal. Las capturas anteriores corresponden al entorno de noviembre.
+
+## Ejecución del 14 de diciembre
+
+El [informe técnico](../../Informe-tecnico-evidencias-Xalapa.docx) contiene las capturas de la VM y el navegador. El primer `make xalapa-up` chocó con `VERR_VMX_IN_VMX_ROOT_MODE`. Tras el ajuste autorizado de KVM, el controlador construyó la VM desde la imagen Debian Cloud verificada y preparó SSH automáticamente.
+
+| Comprobación | Resultado |
+|---|---|
+| Primera aplicación en VM limpia | `ok=82 changed=56 failed=0`. La tabla dedicada de nftables se añadió en una pasada por etiqueta dentro del mismo invitado. También se aplicaron los registros A del Portal y Tienda de laboratorio. |
+| Segunda aplicación completa | `ok=81 changed=0 failed=0`. La posconfiguración de Keycloak informó «SIN CAMBIOS». |
+| Validación | `ok=18 changed=0 failed=0 ignored=1`. Se comprobó DNS, Agent 2, LDAP, TLS y descubrimiento OIDC. El único timeout fue hacia `10.10.1.12:10051`. |
+| Comprobación independiente | `pg_isready` indicó conexiones aceptadas. La API de Keycloak confirmó ambos clientes activos con Code y PKCE S256. El código real de D compartió una sesión LDAP con `uprueba` y la cuenta `mprueba` completó TOTP en una sesión nueva. |
+| Limpiar | `make xalapa-destroy CONFIRMAR_BORRADO_VM=SI` retiró VM, VDI e ISO propios. `make estado SEDE=xalapa` devolvió «Sin recursos de Xalapa registrados». Los UUID de las tres VMs personales coincidieron. |
+
+La prueba se ejecutó dentro del Acer, sin un servidor Zabbix disponible, sin la clave DKIM de B y sin recursos nuevos de Azure. Véanse los [resultados y dependencias](../../estado-xalapa.md#integración-revisada-el-14-de-diciembre-de-2026).

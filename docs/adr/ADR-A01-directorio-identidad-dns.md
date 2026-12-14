@@ -73,3 +73,7 @@ Responsable de la decisión: Pamela Ruiz Guzmán, Integrante A. Firma y revisió
 
 
 Los callbacks OIDC explícitos se aplican también al realm activo por la API de administración. Así, un cambio de FQDN puede reproducirse por Ansible y conservar el volumen, el secreto y las credenciales existentes. Se mantienen S256 y las URI exactas.
+
+### Integración de diciembre
+
+Se mantiene la CA interna y la federación por LDAPS. Los clientes reales se habilitan por origen HTTPS explícito y quedan sujetos a PKCE S256 y al flujo de navegador existente. La zona privada apex de correo requiere activación expresa porque BIND respondería autoritativamente también por los demás nombres de `litoralcafe.mx`. Los nombres de SSO y correo conservan sus zonas específicas y los de Azure bajo `sslip.io` se resuelven aparte. Véanse el [contrato OIDC](../integracion-oidc.md) y el [runbook](../runbook-xalapa.md).
