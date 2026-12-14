@@ -28,6 +28,9 @@
   community.zabbix.zabbix_action:
     name: "RAIZ autorregistro {{ item.so }}"
     event_source: auto_registration
+    # community.zabbix 4.1.0 falla con KeyError 'esc_period' si se omite en
+    # autorregistro; el módulo lo descarta antes de llamar a la API.
+    esc_period: 1h
     status: enabled
     state: present
     eval_type: and

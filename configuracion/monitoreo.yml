@@ -19,22 +19,26 @@
 - name: Registrar nodos, plantillas y autorregistro en la API de Zabbix
   hosts: monitoreo
   gather_facts: false
-  vars:
-    ansible_connection: httpapi
-    ansible_network_os: community.zabbix.zabbix
-    ansible_httpapi_port: "{{ zabbix_api_port }}"
-    ansible_httpapi_use_ssl: false
-    ansible_httpapi_validate_certs: false
-    ansible_zabbix_url_path: "{{ zabbix_api_url_path }}"
-    ansible_user: "{{ zabbix_admin_user }}"
-    ansible_httpapi_pass: "{{ zabbix_admin_password }}"
   pre_tasks:
     - name: Cargar y validar .secrets/monitoreo.yml
       ansible.builtin.import_role:
         name: monitoreo
         tasks_from: secretos
   tasks:
-    - name: Grupos, hosts y autorregistro por API
-      ansible.builtin.import_role:
-        name: monitoreo
-        tasks_from: api
+    # La conexión httpapi se limita a las tareas de la API: si fuera variable
+    # del play, también la heredarían las tareas delegadas a localhost.
+    - name: API de Zabbix por httpapi
+      vars:
+        ansible_connection: httpapi
+        ansible_network_os: community.zabbix.zabbix
+        ansible_httpapi_port: "{{ zabbix_api_port }}"
+        ansible_httpapi_use_ssl: false
+        ansible_httpapi_validate_certs: false
+        ansible_zabbix_url_path: "{{ zabbix_api_url_path }}"
+        ansible_user: "{{ zabbix_admin_user }}"
+        ansible_httpapi_pass: "{{ zabbix_admin_password }}"
+      block:
+        - name: Grupos, hosts y autorregistro por API
+          ansible.builtin.import_role:
+            name: monitoreo
+            tasks_from: api
