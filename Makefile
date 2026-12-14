@@ -127,13 +127,11 @@ include aprovisionamiento/lab/Makefile.xalapa
 
 .PHONY: coatepec-up coatepec-down
 
-coatepec-up: ## Enciende y configura las VMs de Coatepec (NAS y Correo) con Ansible
-	virsh start ben-coa-nas01 2>/dev/null || true
-	virsh start ben-coa-mail01 2>/dev/null || true
-	sleep 20
-	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible -i .secrets/coatepec_hosts.ini almacenamiento:correo -m ping
-	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook -i .secrets/coatepec_hosts.ini configuracion/site.yml --tags coatepec -K
+coatepec-up: secrets ## Crea (si no existen), enciende y configura Coatepec en VirtualBox
+	./aprovisionamiento/laboratorio/scripts/coatepec_vbox.sh
+	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible -i .secrets/coatepec_vbox_hosts.ini almacenamiento:correo -m ping
+	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook -i .secrets/coatepec_vbox_hosts.ini configuracion/site.yml --tags coatepec
 
-coatepec-down: ## Apaga limpiamente las VMs locales de Coatepec
-	virsh shutdown ben-coa-nas01 2>/dev/null || true
-	virsh shutdown ben-coa-mail01 2>/dev/null || true
+coatepec-down: ## Apaga limpiamente las VMs locales de Coatepec en VirtualBox
+	VBoxManage controlvm ben-coa-nas01 acpipowerbutton 2>/dev/null || true
+	VBoxManage controlvm ben-coa-mail01 acpipowerbutton 2>/dev/null || true
