@@ -1,3 +1,9 @@
+- name: Reiniciar filtro Zabbix de Xalapa
+  ansible.builtin.systemd_service:
+    name: raiz-xal-zabbix-firewall.service
+    state: restarted
+  when: gestionar_servicios
+
 - name: Reiniciar agente Zabbix de Xalapa
   ansible.builtin.systemd_service:
     name: zabbix-agent2

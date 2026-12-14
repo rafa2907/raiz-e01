@@ -1,0 +1,9 @@
+# Transacción limitada a la tabla de Xalapa. No vacía las tablas de Docker.
+add table inet raiz_xal_zabbix
+delete table inet raiz_xal_zabbix
+table inet raiz_xal_zabbix {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        ip daddr {{ xal_zabbix_agent_ip }} tcp dport 10050 ip saddr != {{ xal_zabbix_server }} counter drop
+    }
+}

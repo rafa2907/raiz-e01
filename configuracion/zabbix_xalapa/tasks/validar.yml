@@ -10,10 +10,23 @@
   changed_when: false
 
 - name: Zabbix | comprobar escucha en la IP de Xalapa
-  ansible.builtin.wait_for:
-    host: "{{ xal_zabbix_agent_ip }}"
-    port: 10050
-    timeout: 3
+  ansible.builtin.command:
+    argv: [ss, -H, -ltn, 'sport = :10050']
+  register: v_zabbix_socket
+  changed_when: false
+  failed_when: >-
+    v_zabbix_socket.rc != 0 or
+    (xal_zabbix_agent_ip ~ ':10050') not in v_zabbix_socket.stdout
+
+- name: Zabbix | comprobar el filtro de entrada en el kernel
+  ansible.builtin.command: /usr/sbin/nft list table inet raiz_xal_zabbix
+  register: v_zabbix_firewall
+  changed_when: false
+  failed_when: >-
+    v_zabbix_firewall.rc != 0 or
+    ('ip saddr != ' ~ xal_zabbix_server) not in v_zabbix_firewall.stdout or
+    ('ip daddr ' ~ xal_zabbix_agent_ip) not in v_zabbix_firewall.stdout or
+    'tcp dport 10050' not in v_zabbix_firewall.stdout or 'drop' not in v_zabbix_firewall.stdout
 
 - name: Zabbix | comprobar puerto de chequeos activos del servidor
   ansible.builtin.wait_for:

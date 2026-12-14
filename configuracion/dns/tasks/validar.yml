@@ -29,3 +29,12 @@
       activo: "{{ dns_correo_dkim_publica | length > 0 }}"
   loop_control:
     label: "{{ item.consulta | join(' ') }}"
+
+- name: DNS | comprobar los nombres adicionales de la vista privada
+  ansible.builtin.command:
+    argv: [dig, +short, "@{{ ip_idp }}", "{{ item.key }}.{{ dominio_publico }}", A]
+  register: v_correo_adicional
+  changed_when: false
+  failed_when: v_correo_adicional.stdout | trim != item.value
+  when: dns_correo_zona_apex | bool
+  loop: "{{ dns_correo_publicos_adicionales | dict2items }}"

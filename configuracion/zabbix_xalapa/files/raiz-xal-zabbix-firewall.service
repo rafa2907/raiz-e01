@@ -1,0 +1,12 @@
+[Unit]
+Description=Filtro de entrada del agente Zabbix de Xalapa
+Before=zabbix-agent2.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/raiz-xal-zabbix.nft
+ExecStop=-/usr/sbin/nft delete table inet raiz_xal_zabbix
+
+[Install]
+WantedBy=multi-user.target
