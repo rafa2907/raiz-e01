@@ -6,6 +6,10 @@
     - zabbix-server-pgsql
     - zabbix-frontend-php
     - zabbix-agent2
+    # En Debian 13 Apache y el modulo PHP solo son "Recommends" del frontend.
+    - apache2
+    - libapache2-mod-php
+    - php-pgsql
     state: present
     update_cache: true
 - name: Asegurar que PostgreSQL este activo y habilitado
@@ -40,37 +44,58 @@
   register: zabbix_schema_check
   changed_when: false
 
+# Paquetes de Debian 13: el esquema vive en /usr/share/zabbix-server-pgsql/
+# y se importa en el orden schema -> images -> data (README.Debian).
 - name: Importar esquema inicial SQL de Zabbix en PostgreSQL
   become: true
   ansible.builtin.shell: >
     set -o pipefail &&
-    zcat /usr/share/zabbix-sql-scripts/postgresql/server.sql.gz |
-    PGPASSWORD="{{ zabbix_db_password }}" psql -h localhost -U "{{ zabbix_db_user }}" -d "{{ zabbix_db_name }}"
+    zcat
+    /usr/share/zabbix-server-pgsql/schema.sql.gz
+    /usr/share/zabbix-server-pgsql/images.sql.gz
+    /usr/share/zabbix-server-pgsql/data.sql.gz |
+    psql -v ON_ERROR_STOP=1 -h localhost -U "{{ zabbix_db_user }}" -d "{{ zabbix_db_name }}"
   args:
     executable: /bin/bash
+  environment:
+    PGPASSWORD: '{{ zabbix_db_password }}'
   when: zabbix_schema_check.stdout | trim == ''
   notify: Reiniciar zabbix-server
 
-- name: Configurar DBPassword en zabbix_server.conf
+- name: Configurar Zabbix Server para apuntar a PostgreSQL
   ansible.builtin.lineinfile:
     path: /etc/zabbix/zabbix_server.conf
-    regexp: ^DBPassword=
-    line: 'DBPassword={{ zabbix_db_password }}'
+    regexp: ^{{ item.key }}=
+    line: '{{ item.key }}={{ item.value }}'
     create: true
+  loop:
+  - key: DBHost
+    value: localhost
+  - key: DBName
+    value: '{{ zabbix_db_name }}'
+  - key: DBUser
+    value: '{{ zabbix_db_user }}'
+  - key: DBPassword
+    value: '{{ zabbix_db_password }}'
+  - key: ListenIP
+    value: '{{ zabbix_server_ip }}'
+  loop_control:
+    label: '{{ item.key }}'
+  no_log: true
   notify: Reiniciar zabbix-server
 
-- name: Asegurar directorio de configuracion web de Zabbix
-  ansible.builtin.file:
-    path: /etc/zabbix/web
-    state: directory
-    owner: www-data
-    group: www-data
-    mode: '0750'
+- name: Asegurar que Zabbix Server este activo y habilitado
+  ansible.builtin.service:
+    name: zabbix-server
+    state: started
+    enabled: true
 
+# El frontend empaquetado por Debian lee /etc/zabbix/zabbix.conf.php
+# (CConfigFile::CONFIG_FILE_PATH), no /etc/zabbix/web/zabbix.conf.php.
 - name: Escribir configuracion PHP del frontend de Zabbix
   ansible.builtin.copy:
-    dest: /etc/zabbix/web/zabbix.conf.php
-    owner: www-data
+    dest: /etc/zabbix/zabbix.conf.php
+    owner: root
     group: www-data
     mode: '0640'
     content: |
@@ -100,6 +125,18 @@
       $ZBX_SERVER_NAME = '{{ zabbix_server_hostname }}';
       $IMAGE_FORMAT_PNG = IMAGE_FORMAT_PNG;
       ?>
+  no_log: true
+  notify: Reiniciar apache2
+
+- name: Eliminar copia obsoleta de configuracion del frontend (ruta no usada en Debian)
+  ansible.builtin.file:
+    path: /etc/zabbix/web/zabbix.conf.php
+    state: absent
+
+- name: Habilitar el alias /zabbix del frontend en Apache
+  ansible.builtin.command: a2enconf zabbix-frontend-php
+  args:
+    creates: /etc/apache2/conf-enabled/zabbix-frontend-php.conf
   notify: Reiniciar apache2
 
 - name: Asegurar que Apache este activo y habilitado
@@ -108,24 +145,6 @@
     state: started
     enabled: true
 
-- name: Forzar aplicacion de handlers antes de consultar API de Zabbix
-  ansible.builtin.meta: flush_handlers
-- name: Configurar Zabbix Server para apuntar a PostgreSQL
-  ansible.builtin.lineinfile:
-    path: /etc/zabbix/zabbix_server.conf
-    regexp: ^{{ item.key }}=
-    line: '{{ item.key }}={{ item.value }}'
-    create: true
-  loop:
-  - key: DBHost
-    value: localhost
-  - key: DBName
-    value: '{{ zabbix_db_name }}'
-  - key: DBUser
-    value: '{{ zabbix_db_user }}'
-  - key: ListenIP
-    value: '{{ zabbix_server_ip }}'
-  notify: Reiniciar zabbix-server
 - name: Configurar parametros del agente Zabbix 2
   ansible.builtin.lineinfile:
     path: /etc/zabbix/zabbix_agent2.conf
@@ -140,6 +159,16 @@
   - key: Hostname
     value: '{{ inventory_hostname }}'
   notify: Reiniciar zabbix-agent2
+
+- name: Asegurar que Zabbix Agent 2 este activo y habilitado
+  ansible.builtin.service:
+    name: zabbix-agent2
+    state: started
+    enabled: true
+
+- name: Forzar aplicacion de handlers antes de consultar API de Zabbix
+  ansible.builtin.meta: flush_handlers
+
 - name: Registrar definicion de hosts Linux, Windows y nube para alta en Zabbix
   ansible.builtin.copy:
     dest: /etc/zabbix/hosts_raiz.json
@@ -170,16 +199,18 @@
         username: '{{ zabbix_admin_user }}'
         password: '{{ zabbix_admin_password }}'
       id: 1
-    register: zabbix_login_resp
-    retries: 10
-    delay: 3
-    until: zabbix_login_resp.status == 200 and (zabbix_login_resp.json.result is defined)
-    failed_when: false
+    status_code: 200
+  register: zabbix_login_resp
+  retries: 10
+  delay: 3
+  until: zabbix_login_resp.json is defined and zabbix_login_resp.json.result is defined
+  no_log: true
   when: zabbix_api_token | default('') | length == 0
 
 - name: Guardar zabbix_api_token obtenido por login
   ansible.builtin.set_fact:
     zabbix_api_token: '{{ zabbix_login_resp.json.result }}'
+  no_log: true
   when:
     - zabbix_api_token | default('') | length == 0
     - zabbix_login_resp.json is defined
