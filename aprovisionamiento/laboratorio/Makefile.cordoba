@@ -1,0 +1,51 @@
+# Punto de entrada del Integrante C (Córdoba / Huatusco / monitoreo).
+# Ejecutar desde la raíz del repositorio:
+#   make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-up
+#
+#   lab-c-up        secretos + VMs + configuración (todo desde cero)
+#   lab-c-secretos  llaves y contraseñas en .secrets/lab-c/ (no sobrescribe)
+#   lab-c-crear     crea o reutiliza las VMs habilitadas (VMS="..." para elegir)
+#   lab-c-config    red fija + monitoreo con Ansible (LIMIT="..." para acotar)
+#   lab-c-check     lo mismo en modo --check --diff
+#   lab-c-verificar comprueba configuración, huella SSH, IP y sudo
+#   lab-c-estado    muestra estado y red de las VMs
+#   lab-c-destruir  VM=<vm> CONFIRMAR_BORRADO_VM=SI RAIZ_C_VM_UUID=<uuid>
+#
+# Pendiente de acordar con el equipo: incluir este archivo en el Makefile raíz
+# y encadenar lab-c-up desde `make up`.
+SHELL := /usr/bin/env bash
+VM_LAB := aprovisionamiento/laboratorio/scripts/vm-lab-c.sh
+INV := configuracion/inventarios/integrante_c.yml
+PLAYBOOK := configuracion/laboratorio_c.yml
+ANSIBLE_ENV := ANSIBLE_CONFIG=configuracion/ansible.cfg
+VMS ?=
+LIMIT ?= hq-xal-mon01
+export CONFIRMAR_BORRADO_VM RAIZ_C_VM_UUID
+
+.PHONY: lab-c-up lab-c-secretos lab-c-crear lab-c-config lab-c-check \
+        lab-c-verificar lab-c-estado lab-c-destruir
+
+lab-c-up: lab-c-crear lab-c-config
+
+lab-c-secretos:
+	@scripts/generar-secretos-lab-c.sh
+	@scripts/generar-secretos-monitoreo.sh
+
+lab-c-crear: lab-c-secretos
+	@SECONDS=0; $(VM_LAB) crear $(VMS) && echo "Tiempo de creación: $${SECONDS}s"
+
+lab-c-config: lab-c-secretos
+	$(ANSIBLE_ENV) ansible-playbook -i $(INV) --limit '$(LIMIT)' $(PLAYBOOK)
+
+lab-c-check: lab-c-secretos
+	$(ANSIBLE_ENV) ansible-playbook -i $(INV) --limit '$(LIMIT)' --check --diff $(PLAYBOOK)
+
+lab-c-verificar:
+	@$(VM_LAB) verificar $(VMS)
+
+lab-c-estado:
+	@$(VM_LAB) estado $(VMS)
+
+lab-c-destruir:
+	@test -n "$(VM)" || { echo "Indica VM=<nombre>"; exit 1; }
+	@$(VM_LAB) destruir $(VM)

@@ -1,20 +1,75 @@
+---
+# Fuente única de las VMs del Integrante C (Córdoba / Huatusco / monitoreo).
+# La lee aprovisionamiento/laboratorio/scripts/vm-lab-c.sh (creación en
+# VirtualBox), scripts/generar-secretos-lab-c.sh (llaves de host) y el rol
+# configuracion/red_lab_c (IP fija). Las IPs deben coincidir con `nodos` en
+# inventario/group_vars/all/principal.yml; vm-lab-c.sh lo comprueba.
 lab_network:
-  bridge_name: br-raiz-lab
-  subnet_cordoba: 10.10.49.0/24
+  # Red interna de VirtualBox compartida con Xalapa (hq-xal-idp01).
+  intnet: raiz-lan
+  # /16 solo en los nodos de C para que se vean sin router; la topología
+  # final (router o segmento único) queda pendiente de acordar con el equipo.
+  prefijo: 16
+  iface_lan: enp0s8
   zabbix_server_ip: 10.10.1.12
   nube_app_target: 10.10.240.1:10050
+
+lab_defaults:
+  usuario: ansible
+  dominio: int.litoralcafe.mx
+  zona_horaria: America/Mexico_City
+  # Carpeta de ISOs; se puede cambiar con RAIZ_C_ISO_DIR.
+  iso_dir: ~/Descargas
+  nic_tipo: 82540EM
+  # Margen de RAM libre del anfitrión que debe quedar tras encender la VM.
+  margen_ram_mb: 1024
+
+# habilitada: false = definida en el plan, pero su creación llega en otra fase.
 lab_vms:
-- name: ben-cor-dc01
-  os: windows-server-2025
-  role: domain-controller-dns
-  ip: 10.10.49.10
-  vcpu: 2
-  ram_mb: 4096
-  disk_gb: 60
-- name: ben-hua-srv01
-  os: debian-13
-  role: lab-node
-  ip: 10.10.33.10
-  vcpu: 2
-  ram_mb: 2048
-  disk_gb: 30
+  - name: hq-xal-mon01
+    habilitada: true
+    os: debian-13
+    ostype: Debian13_64
+    iso: debian-13*-amd64-netinst.iso
+    role: zabbix-server
+    ip: 10.10.1.12
+    mac_nat: 0800270A0112
+    mac_lan: 0800270B0112
+    vcpu: 2
+    ram_mb: 2048
+    disk_gb: 20
+    reenvios:
+      - {nombre: ssh, host: 2212, guest: 22}
+      - {nombre: http, host: 18012, guest: 80}
+
+  - name: ben-hua-srv01
+    habilitada: false   # Fase 3.2
+    os: debian-13
+    ostype: Debian13_64
+    iso: debian-13*-amd64-netinst.iso
+    role: lab-node
+    ip: 10.10.33.10
+    mac_nat: 0800270A3310
+    mac_lan: 0800270B3310
+    vcpu: 1
+    ram_mb: 1536
+    disk_gb: 20
+    reenvios:
+      - {nombre: ssh, host: 2233, guest: 22}
+
+  - name: ben-cor-dc01
+    habilitada: false   # Fase 3.3
+    os: windows-server-2025
+    ostype: Windows2025_64
+    iso: 26100.*SERVER_EVAL_x64FRE_es-es.iso
+    # 2 = Windows Server 2025 Standard Evaluation (experiencia de escritorio)
+    image_index: 2
+    role: domain-controller-dns
+    ip: 10.10.49.10
+    mac_nat: 0800270A4910
+    mac_lan: 0800270B4910
+    vcpu: 2
+    ram_mb: 4096
+    disk_gb: 60
+    reenvios:
+      - {nombre: winrm, host: 55985, guest: 5985}
