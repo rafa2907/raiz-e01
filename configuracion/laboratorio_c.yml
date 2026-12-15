@@ -23,6 +23,14 @@
     - role: red_win
     - role: dc_cordoba
     - role: agente_zabbix
+  # La promoción a DC devuelve w32time a sus valores de fábrica (Type AllSync,
+  # AnnounceFlags 0xa, time.windows.com): se reaplica red_win después, para que
+  # la primera pasada ya quede estable y --check no vea cambios. include_role
+  # porque un rol repetido en roles: se ejecuta una sola vez.
+  post_tasks:
+    - name: Hora | reaplicar red_win tras la promoción a DC
+      ansible.builtin.include_role:
+        name: red_win
 
 - name: Monitoreo Zabbix
   ansible.builtin.import_playbook: monitoreo.yml

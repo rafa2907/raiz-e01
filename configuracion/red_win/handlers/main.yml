@@ -11,5 +11,6 @@
   # Justo tras reiniciar el servicio puede responder "no time data".
   retries: 6
   delay: 5
-  until: red_win_resync.rc == 0
+  # En --check win_command no corre (skipped) y no hay rc que comprobar.
+  until: red_win_resync is skipped or red_win_resync.rc == 0
   changed_when: true
