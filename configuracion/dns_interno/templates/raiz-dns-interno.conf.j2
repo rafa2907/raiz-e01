@@ -1,0 +1,6 @@
+# Administrado por Ansible (rol dns_interno). Dominio de enrutamiento (~): solo
+# esas consultas van a Xalapa; lo demás sigue por el DNS del NAT.
+[Resolve]
+DNS={{ dns_interno_servidor }}
+Domains={% for d in dns_interno_dominios %}~{{ d }}{{ ' ' if not loop.last else '' }}{% endfor %}
+

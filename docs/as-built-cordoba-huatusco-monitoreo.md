@@ -40,8 +40,10 @@ sobre la red interna `raiz-lan` (`10.10.0.0/16`):
 
 - **16 GB de RAM:** las seis VMs del laboratorio no caben a la vez; `make up`
   pausa con `savestate` las que una fase no usa (runbook §9).
-- **Sin agente:** `ben-coa-mail01` y `ben-coa-nas01` (pendiente con B);
-  `nube-app01` (`10.10.240.1`) solo es alcanzable por WireGuard, cuyo extremo
+- **Coatepec:** `ben-coa-mail01` y `ben-coa-nas01` llevan Zabbix Agent 2 (rol
+  `agente_zabbix` en `correo.yml`/`almacenamiento.yml`) y resuelven
+  `litoralcafe.mx` por Xalapa (rol `dns_interno`) desde el 2026-12-15.
+- **Sin agente alcanzable:** `nube-app01` (`10.10.240.1`) solo es alcanzable por WireGuard, cuyo extremo
   en el laboratorio no está automatizado.
 - **Base WS2025 sin `sysprep`:** válida para un único DC (trazabilidad, P4).
 

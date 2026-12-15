@@ -125,7 +125,7 @@ El papel de `hq-xal-hv01` lo cumple el portátil de cada integrante.
   se excluyen con un macro para no generar falsas alertas. Ampliación posible:
   plantilla *Systemd by Zabbix agent 2* o comprobaciones de puerto.
 - **Hosts que hoy salen en rojo:**
-  - `ben-coa-mail01` y `ben-coa-nas01` no tienen agente (decisión pendiente con B).
+  - Cualquier VM pausada por RAM (`savestate`), hasta reanudarla.
   - `nube-app01` solo es alcanzable por el túnel WireGuard, cuyo extremo en el laboratorio no está automatizado.
 - **Sin el relay no hay correo.** Si `ben-coa-mail01` está pausada, el envío
   falla tras 3 intentos y queda registrado en *Reports → Action log*.

@@ -1,0 +1,36 @@
+---
+- name: DNS interno | carpeta de configuración de systemd-resolved
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: DNS interno | litoralcafe.mx por el DNS de Xalapa
+  ansible.builtin.template:
+    src: raiz-dns-interno.conf.j2
+    dest: /etc/systemd/resolved.conf.d/raiz-dns-interno.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reiniciar systemd-resolved
+
+- name: DNS interno | aplicar cambios antes de comprobar
+  ansible.builtin.meta: flush_handlers
+
+# Solo aviso: con poca RAM, make up puede tener hq-xal-idp01 pausada mientras
+# configura Coatepec. La resolución real se comprueba en la fase verificar.
+- name: DNS interno | comprobar el nombre de prueba por Xalapa
+  ansible.builtin.command: getent hosts {{ dns_interno_prueba }}
+  register: dns_interno_getent
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: DNS interno | aviso si Xalapa no respondió
+  ansible.builtin.debug:
+    msg: >-
+      {{ dns_interno_prueba }} no resolvió ahora (¿hq-xal-idp01 pausada o
+      apagada?). La configuración quedó aplicada; se resolverá al encenderla.
+  when: dns_interno_getent.rc != 0

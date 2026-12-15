@@ -100,7 +100,6 @@ python3 pruebas/medir_alerta_zabbix.py estado
 | Host | Por qué está en rojo | Qué hacer |
 |------|----------------------|-----------|
 | VM pausada por RAM (p. ej. `ben-cor-dc01`) | Con `savestate` la VM está congelada: el agente no responde y a los 3 min se abre "Zabbix agent is not available". | Nada; al reanudarla (`make lab-reanudar` o la fase que la use) vuelve a verde en 1–2 min. |
-| `ben-coa-mail01`, `ben-coa-nas01` | El rol de B no instala Zabbix Agent 2: el host está registrado pero nadie responde en 10050. | Decisión de B: instalar el agente (rol `agente_zabbix`) o quitar los dos hosts de `zabbix_monitored_hosts`. |
 | `nube-app01` (10.10.240.1) | Está en Azure y solo se alcanza por el túnel WireGuard de D, que el laboratorio local no levanta. | Esperado sin `make nube-up` y el túnel; no es un fallo del laboratorio. |
 
 **Ruido corregido.** La plantilla *Windows by Zabbix agent* avisa (severidad

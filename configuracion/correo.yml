@@ -25,4 +25,8 @@
     - name: Recolectar hechos del nodo de correo
       ansible.builtin.setup:
   roles:
+    # Nombres internos por el DNS de Xalapa (antes del rol de correo).
+    - role: dns_interno
     - role: correo
+    # Zabbix Agent 2; hq-xal-mon01 ya registra este host por API.
+    - role: agente_zabbix

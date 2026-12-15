@@ -18,7 +18,7 @@ El portal de trazabilidad debe estar disponible públicamente por HTTPS para el 
 - **Riesgo de dependencia:** Mitigado al empaquetar toda la aplicación en contenedores estándar (`compose.yaml`) y OpenTofu.
 
 ## Decisión
-Se adopta **Azure for Students** en `northcentralus` (`Standard_B2als_v2`, Debian 13) con VNet `10.20.0.0/16` y destrucción automatizada mediante `make destroy`.
+Se adopta **Azure for Students** en `northcentralus` (`Standard_B2als_v2`, Debian 13) con VNet `10.20.0.0/16` y destrucción automatizada mediante `make nube-destroy`.
 
 ## Consecuencias aceptadas
 - Uso de `sslip.io` + Caddy para HTTPS automático sin costo adicional de dominio DNS.

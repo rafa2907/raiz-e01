@@ -25,4 +25,8 @@
     - name: Recolectar hechos del nodo NAS
       ansible.builtin.setup:
   roles:
+    # Nombres internos por el DNS de Xalapa (antes del rol del NAS).
+    - role: dns_interno
     - role: almacenamiento
+    # Zabbix Agent 2; hq-xal-mon01 ya registra este host por API.
+    - role: agente_zabbix

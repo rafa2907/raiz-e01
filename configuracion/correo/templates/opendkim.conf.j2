@@ -13,6 +13,8 @@ AutoRestart             yes
 AutoRestartRate         10/1M
 Background              yes
 DNSTimeout              5
+# OpenDKIM usa libunbound y no lee /etc/resolv.conf: claves internas por Xalapa.
+Nameservers             {{ mail_dkim_nameservers | join(',') }}
 SignatureAlgorithm      rsa-sha256
 
 KeyTable                refile:/etc/opendkim/key.table

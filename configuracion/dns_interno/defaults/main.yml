@@ -1,0 +1,7 @@
+---
+# Nombres internos (litoralcafe.mx y subzonas int./ad.) por el DNS de Xalapa;
+# el resto sigue por el DNS del NAT. Solo para nodos con systemd-resolved.
+dns_interno_servidor: 10.10.1.11
+dns_interno_dominios:
+  - litoralcafe.mx
+dns_interno_prueba: sso.litoralcafe.mx

@@ -8,6 +8,8 @@ mail_server_ip: "10.10.17.10"
 # Selector DKIM oficial (Ficha Maestra sección 6.4)
 mail_dkim_selector: "raiz2026"
 mail_dkim_opendkim_socket: "inet:8891@127.0.0.1"
+# DNS de OpenDKIM al verificar firmas (litoralcafe.mx está en Xalapa).
+mail_dkim_nameservers: ["10.10.1.11"]
 mail_dkim_postfix_milter: "inet:127.0.0.1:8891"
 
 # Certificados TLS (autogenerados en laboratorio; reemplazables por PKI de HQ-XAL)
