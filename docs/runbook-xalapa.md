@@ -66,7 +66,7 @@ El valor vacío conserva el alcance Azure actual. La delegación de B y C y el o
 
 ## Publicar el DKIM generado por Coatepec
 
-La rama `feat/coatepec-vbox` (`70b4abd`) usa `opendkim-genkey` y deja el TXT público en `/etc/opendkim/keys/litoralcafe.mx/raiz2026.txt`. El bloque de exportación de B en `/etc/raiz/dns-correo-litoralcafe.mx.zone` es una salida derivada. Xalapa lee el TXT público original mediante el inventario autorizado de B y sudo del invitado para atravesar el directorio protegido. Verifica la clave pública RSA, compara el propietario con el selector y valida que el `p=` servido coincide exactamente. Tras una rotación que B haya completado, ejecuta de nuevo el mismo objetivo. La publicación queda en el invitado y DNS base la conserva en ejecuciones posteriores. Para retirar el apex de forma explícita, aplica el rol DNS con `dns_correo_zona_apex: false`.
+La rama `feat/coatepec-vbox` (`067b00e`) usa `opendkim-genkey` y deja el TXT público en `/etc/opendkim/keys/litoralcafe.mx/raiz2026.txt`. El bloque de exportación de B en `/etc/raiz/dns-correo-litoralcafe.mx.zone` es una salida derivada. Xalapa lee el TXT público original mediante el inventario autorizado de B y sudo del invitado para atravesar el directorio protegido. Verifica la clave pública RSA, compara el propietario con el selector y valida que el `p=` servido coincide exactamente. Tras una rotación que B haya completado, ejecuta de nuevo el mismo objetivo. La publicación queda en el invitado y DNS base la conserva en ejecuciones posteriores. Para retirar el apex de forma explícita, aplica el rol DNS con `dns_correo_zona_apex: false`.
 
 Configura `dns_correo_confirmar_horizonte: true` en el archivo privado de variables. Revisa los nombres que deben existir dentro de `litoralcafe.mx` y agrega sus A reales como nombres relativos en `dns_correo_publicos_adicionales` cuando corresponda. El dominio de Keycloak conserva su zona específica. Active Directory usa stubs para `cor.int.litoralcafe.mx` y el nombre previo `ad.litoralcafe.mx` hacia Córdoba. Se usan stubs porque un reenvío condicional bajo el apex autoritativo puede devolver NXDOMAIN antes de consultar al servidor de C. Los dominios de Azure generados bajo `sslip.io` quedan fuera de la autoridad del apex. Una vez confirmado el inventario, ejecuta:
 
@@ -83,7 +83,7 @@ Propuesta para incorporar en el Makefile raíz en reemplazo de la declaración a
 ```make
 ifeq ($(SEDE),laboratorio-correo)
 up:
-	$(MAKE) xalapa-up SEDE=xalapa
+	XALAPA_PREFIJO_LAN=16 $(MAKE) xalapa-up SEDE=xalapa
 	$(MAKE) coatepec-up
 	XALAPA_COATEPEC_INVENTARIO=.secrets/coatepec_vbox_hosts.ini $(MAKE) xalapa-dns-correo SEDE=xalapa
 else
