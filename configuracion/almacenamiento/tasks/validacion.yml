@@ -21,6 +21,12 @@
   ansible.builtin.command: smbclient -L //127.0.0.1 -N
   register: val_smb
   changed_when: false
+  retries: 5
+  delay: 5
+  until:
+    - val_smb.rc == 0
+    - "'evidencias-coatepec' in val_smb.stdout"
+    - "'ti' in val_smb.stdout"
   failed_when: "'evidencias-coatepec' not in val_smb.stdout or 'ti' not in val_smb.stdout"
 
 - name: Mostrar resumen de validación de almacenamiento

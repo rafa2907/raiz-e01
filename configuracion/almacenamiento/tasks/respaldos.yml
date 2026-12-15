@@ -13,6 +13,26 @@
     group: root
     mode: "0750"
 
+- name: Comprobar si existe la llave SSH de respaldo en el controlador
+  ansible.builtin.stat:
+    path: "{{ nas_remote_ssh_key_src }}"
+  delegate_to: localhost
+  become: false
+  register: nas_ssh_key_local
+  when: nas_remote_ssh_key_src | length > 0
+
+- name: Desplegar llave SSH privada para respaldo remoto en /etc/raiz/backup_ed25519
+  ansible.builtin.copy:
+    src: "{{ nas_remote_ssh_key_src }}"
+    dest: /etc/raiz/backup_ed25519
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when:
+    - nas_remote_ssh_key_src | length > 0
+    - nas_ssh_key_local.stat.exists | default(false)
+
 - name: Desplegar archivo de variables de respaldo (sin secretos en repo)
   ansible.builtin.template:
     src: nas-backup.env.j2

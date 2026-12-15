@@ -125,7 +125,7 @@ check-all: audit-secrets ## Valida OpenTofu, sintaxis Ansible de las 4 sedes y s
 
 include aprovisionamiento/lab/Makefile.xalapa
 
-.PHONY: coatepec-up coatepec-down
+.PHONY: coatepec-up coatepec-down coatepec-destroy
 
 coatepec-up: secrets ## Crea (si no existen), enciende y configura Coatepec en VirtualBox
 	./aprovisionamiento/laboratorio/scripts/coatepec_vbox.sh
@@ -135,3 +135,11 @@ coatepec-up: secrets ## Crea (si no existen), enciende y configura Coatepec en V
 coatepec-down: ## Apaga limpiamente las VMs locales de Coatepec en VirtualBox
 	VBoxManage controlvm ben-coa-nas01 acpipowerbutton 2>/dev/null || true
 	VBoxManage controlvm ben-coa-mail01 acpipowerbutton 2>/dev/null || true
+
+coatepec-destroy: ## Apaga y elimina por completo las VMs y discos de Coatepec en VirtualBox
+	for vm in ben-coa-nas01 ben-coa-mail01; do \
+		VBoxManage controlvm "$$vm" poweroff 2>/dev/null || true; \
+		sleep 2; \
+		VBoxManage unregistervm "$$vm" --delete 2>/dev/null || true; \
+	done
+	rm -rf "$${XDG_DATA_HOME:-$$HOME/.local/share}/raiz-e01/coatepec-vbox" .secrets/coatepec_vbox_hosts.ini
