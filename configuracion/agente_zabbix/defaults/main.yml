@@ -1,10 +1,32 @@
 ---
-# Zabbix Agent 2 en los nodos Linux monitoreados por hq-xal-mon01.
+# Zabbix Agent 2 en los nodos (Linux y Windows) monitoreados por hq-xal-mon01.
 # zabbix_server_ip llega del inventario (RAIZ_C_ZBX_IP en pruebas).
 agente_zabbix_server: "{{ zabbix_server_ip | default('10.10.1.12') }}"
 agente_zabbix_hostname: "{{ inventory_hostname }}"
 # Debe coincidir con el autorregistro de respaldo (monitoreo/defaults:
 # metadatos con "RAIZ-" y el SO). raiz_sede viene del grupo del inventario.
-agente_zabbix_metadata: "RAIZ-{{ raiz_sede | default('SinSede') }} Linux"
+agente_zabbix_metadata: >-
+  RAIZ-{{ raiz_sede | default('SinSede') }}
+  {{ 'Windows' if ansible_os_family == 'Windows' else 'Linux' }}
 agente_zabbix_puerto: 10050
 agente_zabbix_conf: /etc/zabbix/zabbix_agent2.conf
+
+# --- Windows (ZIP oficial, misma versión que zabbix-server 1:7.0.22) -------
+# Sin MSI: en ben-cor-dc01 msiexec se quedaba colgado al arrancar (por WinRM,
+# como SYSTEM y desde una tarea programada). El ZIP no usa Windows Installer:
+# se extrae y zabbix_agent2.exe registra su propio servicio.
+# Zabbix no publica .sha256: el hash se fijó al bajarlo por HTTPS de
+# cdn.zabbix.com y se exige en cada instalación.
+agente_zabbix_win_version: 7.0.22
+agente_zabbix_win_zip_url: >-
+  https://cdn.zabbix.com/zabbix/binaries/stable/7.0/{{ agente_zabbix_win_version
+  }}/zabbix_agent2-{{ agente_zabbix_win_version
+  }}-windows-amd64-openssl-static.zip
+agente_zabbix_win_zip_sha256: >-
+  102a2f7658d700c4b0203224ec2763824712eac795e3ea9be651e31b087d9ff9
+agente_zabbix_win_tmp: >-
+  C:\Windows\Temp\zabbix_agent2-{{ agente_zabbix_win_version }}
+agente_zabbix_win_dir: C:\Program Files\Zabbix Agent 2
+agente_zabbix_win_exe: "{{ agente_zabbix_win_dir }}\\zabbix_agent2.exe"
+agente_zabbix_win_conf: "{{ agente_zabbix_win_dir }}\\zabbix_agent2.conf"
+agente_zabbix_win_servicio: Zabbix Agent 2

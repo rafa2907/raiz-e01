@@ -4,3 +4,9 @@
     name: zabbix-agent2
     state: restarted
   when: not ansible_check_mode
+
+- name: Reiniciar Zabbix Agent 2 en Windows
+  ansible.windows.win_service:
+    name: "{{ agente_zabbix_win_servicio }}"
+    state: restarted
+  when: not ansible_check_mode

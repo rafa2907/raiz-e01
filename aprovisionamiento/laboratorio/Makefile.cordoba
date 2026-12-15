@@ -33,7 +33,8 @@ LAB_C_PLAYBOOK := configuracion/laboratorio_c.yml
 LAB_C_REQ := aprovisionamiento/laboratorio/requirements.yml
 LAB_C_ANSIBLE := ANSIBLE_CONFIG=configuracion/ansible.cfg
 LAB_C_COLECCIONES := community.zabbix community.postgresql community.general \
-                     ansible.posix ansible.windows
+                     ansible.posix ansible.windows community.windows \
+                     microsoft.ad
 VMS ?=
 BASES ?=
 LIMIT ?= $(shell $(LAB_C_VM) habilitadas 2>/dev/null)

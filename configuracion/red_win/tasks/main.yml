@@ -1,0 +1,104 @@
+---
+# Red y hora de los nodos Windows del Integrante C. La IP y el nombre de los
+# adaptadores ya los deja vm-lab-c.sh al restaurar (identidad_windows): aquí
+# se comprueban y se corrigen si hiciera falta, sin cambios en una VM nueva.
+- name: Red | leer la definición de VMs del Integrante C
+  ansible.builtin.include_vars:
+    file: "{{ red_win_def }}"
+    name: red_win
+
+- name: Red | datos de este nodo
+  ansible.builtin.set_fact:
+    red_win_vm: >-
+      {{ red_win.lab_vms
+         | selectattr('name', 'equalto', inventory_hostname) | first }}
+    red_win_prefijo: "{{ red_win.lab_network.prefijo }}"
+
+- name: Red | adaptadores por MAC, IP fija y sin registro DNS por el NAT
+  ansible.windows.win_powershell:
+    parameters:
+      MacNat: "{{ red_win_vm.mac_nat }}"
+      MacLan: "{{ red_win_vm.mac_lan }}"
+      Ip: "{{ red_win_vm.ip }}"
+      Prefijo: "{{ red_win_prefijo }}"
+    script: |
+      param($MacNat, $MacLan, $Ip, [int]$Prefijo)
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      function Por-Mac($m) {
+        Get-NetAdapter |
+          Where-Object { ($_.MacAddress -replace '-', '') -eq $m }
+      }
+      foreach ($p in @(@($MacNat, 'nat'), @($MacLan, 'raiz-lan'))) {
+        $a = Por-Mac $p[0]
+        if (-not $a) { throw "Sin adaptador con MAC $($p[0])" }
+        if ($a.Name -ne $p[1]) {
+          Rename-NetAdapter -Name $a.Name -NewName $p[1]
+          $Ansible.Changed = $true
+        }
+      }
+      $lan = @{ InterfaceAlias = 'raiz-lan'; AddressFamily = 'IPv4' }
+      if ((Get-NetIPInterface @lan).Dhcp -ne 'Disabled') {
+        Set-NetIPInterface @lan -Dhcp Disabled
+        $Ansible.Changed = $true
+      }
+      $ips = @(Get-NetIPAddress @lan -ErrorAction SilentlyContinue)
+      $sobran = $ips | Where-Object {
+        $_.IPAddress -ne $Ip -or $_.PrefixLength -ne $Prefijo
+      }
+      foreach ($x in $sobran) {
+        Remove-NetIPAddress -InputObject $x -Confirm:$false
+        $Ansible.Changed = $true
+      }
+      if (-not (Get-NetIPAddress @lan -IPAddress $Ip -EA SilentlyContinue)) {
+        New-NetIPAddress -InterfaceAlias raiz-lan -IPAddress $Ip `
+          -PrefixLength $Prefijo | Out-Null
+        $Ansible.Changed = $true
+      }
+      # El NAT (10.0.2.15) no debe aparecer en el DNS del dominio.
+      if ((Get-DnsClient -InterfaceAlias nat).RegisterThisConnectionsAddress) {
+        Set-DnsClient -InterfaceAlias nat -RegisterThisConnectionsAddress $false
+        $Ansible.Changed = $true
+      }
+
+# Hora: el DC es la raíz de la jerarquía del dominio y toma la hora del pool
+# NTP por el NAT (AnnounceFlags 5 = servidor de hora confiable).
+- name: Hora | w32time contra el pool NTP
+  ansible.windows.win_regedit:
+    path: "{{ item.path }}"
+    name: "{{ item.name }}"
+    data: "{{ item.data }}"
+    type: "{{ item.type }}"
+  loop:
+    - path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters
+      name: NtpServer
+      data: "{{ red_win_ntp }}"
+      type: string
+    - path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters
+      name: Type
+      data: NTP
+      type: string
+    - path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Config
+      name: AnnounceFlags
+      data: 5
+      type: dword
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Reiniciar w32time
+
+- name: Hora | w32time activo y automático
+  ansible.windows.win_service:
+    name: w32time
+    start_mode: auto
+    state: started
+
+- name: Hora | aplicar cambios antes de comprobar
+  ansible.builtin.meta: flush_handlers
+
+- name: Hora | la fuente es el pool NTP
+  ansible.windows.win_command: w32tm /query /source
+  register: red_win_fuente
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: "'pool.ntp.org' in red_win_fuente.stdout"

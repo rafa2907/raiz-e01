@@ -1,0 +1,6 @@
+---
+# Definición única de las VMs del Integrante C (IP, prefijo y MAC).
+red_win_def: >-
+  {{ playbook_dir }}/../aprovisionamiento/laboratorio/red-y-vms.yml
+# Fuente de hora del DC (raíz de la jerarquía del dominio). 0x8 = cliente.
+red_win_ntp: 0.pool.ntp.org,0x8 1.pool.ntp.org,0x8 2.pool.ntp.org,0x8

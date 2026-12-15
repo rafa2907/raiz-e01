@@ -1,0 +1,18 @@
+---
+# Controlador de dominio y DNS de Córdoba (ben-cor-dc01).
+# ad_dominio y ad_netbios vienen del grupo cordoba del inventario.
+dc_cordoba_dominio: "{{ ad_dominio | default('ad.litoralcafe.mx') }}"
+dc_cordoba_netbios: "{{ ad_netbios | default('LITORAL') }}"
+# Contraseña DSRM; la crea scripts/generar-secretos-lab-c.sh (fuera de Git).
+dc_cordoba_dsrm_archivo: "{{ raiz_c_secretos }}/ad_safe_mode_password"
+# La primera arrancada como DC aplica la configuración de AD: tarda.
+dc_cordoba_reinicio_seg: 1800
+
+# Plan del equipo (solo lectura): zona interna y su DNS en Xalapa.
+dc_cordoba_principal: >-
+  {{ playbook_dir }}/../inventario/group_vars/all/principal.yml
+dc_cordoba_plan: "{{ lookup('file', dc_cordoba_principal) | from_yaml }}"
+dc_cordoba_zona_xalapa: "{{ dc_cordoba_plan.dominio_interno }}"
+dc_cordoba_dns_xalapa: ["{{ dc_cordoba_plan.nodos['hq-xal-idp01'].ip }}"]
+# Mismos reenviadores generales que el DNS de Xalapa (configuracion/dns).
+dc_cordoba_reenviadores: [1.1.1.1, 9.9.9.9]

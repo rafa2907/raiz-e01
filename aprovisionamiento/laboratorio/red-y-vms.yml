@@ -110,7 +110,7 @@ lab_vms:
 
   - name: ben-cor-dc01
     base: raiz-base-ws2025
-    habilitada: false   # Fase 3.3
+    habilitada: true    # Fase 3.3
     os: windows-server-2025
     ostype: Windows2025_64
     iso: 26100.*SERVER_EVAL_x64FRE_es-es.iso
@@ -121,7 +121,9 @@ lab_vms:
     mac_nat: 0800270A4910
     mac_lan: 0800270B4910
     vcpu: 2
-    ram_mb: 4096
+    # 3072 MB bastan para DC + DNS + agente en el laboratorio y dejan entrar
+    # la VM con el margen de 1024 MB junto a las demás.
+    ram_mb: 3072
     disk_gb: 60
     reenvios:
       - {nombre: winrm, host: 55985, guest: 5985}

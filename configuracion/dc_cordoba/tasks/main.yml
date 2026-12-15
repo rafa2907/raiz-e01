@@ -1,0 +1,155 @@
+---
+# AD DS + DNS en ben-cor-dc01: bosque nuevo, reenviadores y comprobaciones.
+# Requiere red_win antes (nombre e IP del plan; un DC no se renombra).
+- name: DC | comprobar el secreto DSRM en el nodo de control
+  ansible.builtin.stat:
+    path: "{{ dc_cordoba_dsrm_archivo }}"
+  delegate_to: localhost
+  register: dc_cordoba_dsrm_stat
+
+- name: DC | el secreto DSRM existe
+  ansible.builtin.assert:
+    that: dc_cordoba_dsrm_stat.stat.size | default(0) > 0
+    fail_msg: >-
+      Falta {{ dc_cordoba_dsrm_archivo }}: ejecuta
+      scripts/generar-secretos-lab-c.sh o copia el .secrets/ del equipo.
+    quiet: true
+
+- name: DC | roles AD DS y DNS
+  ansible.windows.win_feature:
+    name: [AD-Domain-Services, DNS]
+    include_management_tools: true
+    state: present
+  register: dc_cordoba_roles
+
+- name: DC | reinicio pedido por la instalación de roles
+  ansible.windows.win_reboot:
+    reboot_timeout: "{{ dc_cordoba_reinicio_seg }}"
+  when: dc_cordoba_roles.reboot_required
+
+- name: DC | crear el bosque {{ dc_cordoba_dominio }}
+  microsoft.ad.domain:
+    dns_domain_name: "{{ dc_cordoba_dominio }}"
+    domain_netbios_name: "{{ dc_cordoba_netbios }}"
+    safe_mode_password: >-
+      {{ lookup('file', dc_cordoba_dsrm_archivo) }}
+    install_dns: true
+    reboot: true
+    reboot_timeout: "{{ dc_cordoba_reinicio_seg }}"
+  no_log: true
+
+# Tras el reinicio, ADWS tarda en aceptar consultas.
+- name: DC | AD responde
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $d = Get-ADDomain
+      @{ dns = $d.DNSRoot; netbios = $d.NetBIOSName; pdc = $d.PDCEmulator }
+  register: dc_cordoba_ad
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: dc_cordoba_ad is succeeded
+
+- name: DC | el dominio es el del plan
+  ansible.builtin.assert:
+    that:
+      - dc_cordoba_ad.output[0].dns == dc_cordoba_dominio
+      - dc_cordoba_ad.output[0].netbios == dc_cordoba_netbios
+    fail_msg: "AD es {{ dc_cordoba_ad.output[0] }}"
+    quiet: true
+
+# El DC se resuelve a sí mismo; el NAT no lleva DNS de fuera (resolvería
+# los nombres de AD contra el resolvedor de VirtualBox).
+- name: DNS | el DC usa su propio DNS en ambos adaptadores
+  ansible.windows.win_dns_client:
+    adapter_names: [raiz-lan, nat]
+    # ::1 lo pone la promoción en IPv6; sin él, la tarea cambia en cada pasada.
+    dns_servers: ["{{ red_win_vm.ip }}", 127.0.0.1, "::1"]
+
+- name: DNS | reenviadores generales
+  ansible.windows.win_powershell:
+    parameters:
+      Destinos: "{{ dc_cordoba_reenviadores }}"
+    script: |
+      param([string[]]$Destinos)
+      $ErrorActionPreference = 'Stop'
+      $actual = @((Get-DnsServerForwarder).IPAddress | ForEach-Object { "$_" })
+      if (($actual -join ',') -ne ($Destinos -join ',')) {
+        Set-DnsServerForwarder -IPAddress $Destinos
+      } else { $Ansible.Changed = $false }
+
+- name: DNS | reenvío condicional a Xalapa de {{ dc_cordoba_zona_xalapa }}
+  ansible.windows.win_dns_zone:
+    name: "{{ dc_cordoba_zona_xalapa }}"
+    type: forwarder
+    dns_servers: "{{ dc_cordoba_dns_xalapa }}"
+    replication: none
+    state: present
+
+# Aunque el adaptador nat no se registre, el servicio DNS publica la IP de
+# cada interfaz en la que escucha (10.0.2.15): solo debe escuchar en la LAN.
+# Set-DnsServerSetting no cambia ListenAddresses; dnscmd sí.
+- name: DNS | el servidor escucha solo en la IP del plan
+  ansible.windows.win_powershell:
+    parameters:
+      Ip: "{{ red_win_vm.ip }}"
+    script: |
+      param($Ip)
+      $ErrorActionPreference = 'Stop'
+      $p = 'HKLM:\SYSTEM\CurrentControlSet\Services\DNS\Parameters'
+      $actual = (Get-ItemProperty $p -EA SilentlyContinue).ListenAddresses
+      if ((@($actual) -join ',') -eq $Ip) { $Ansible.Changed = $false; return }
+      dnscmd /ResetListenAddresses $Ip | Out-Null
+      if ($LASTEXITCODE) { throw "dnscmd /ResetListenAddresses: $LASTEXITCODE" }
+      Restart-Service DNS
+
+- name: DNS | sin registros A de otras IPs (NAT)
+  ansible.windows.win_powershell:
+    parameters:
+      Ip: "{{ red_win_vm.ip }}"
+      Zonas: ["{{ dc_cordoba_dominio }}", "_msdcs.{{ dc_cordoba_dominio }}"]
+    script: |
+      param($Ip, [string[]]$Zonas)
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      foreach ($z in $Zonas) {
+        Get-DnsServerResourceRecord -ZoneName $z -RRType A |
+          Where-Object { $_.RecordData.IPv4Address.ToString() -ne $Ip } |
+          ForEach-Object {
+            Remove-DnsServerResourceRecord -ZoneName $z -InputObject $_ -Force
+            $Ansible.Changed = $true
+          }
+      }
+
+# Netlogon registra los registros del DC al arrancar; si el DNS aún no
+# respondía (primer arranque como DC), falta el A de la raíz del dominio.
+- name: DNS | registros del DC publicados por Netlogon
+  ansible.windows.win_powershell:
+    parameters:
+      Zona: "{{ dc_cordoba_dominio }}"
+    script: |
+      param($Zona)
+      $ErrorActionPreference = 'Stop'
+      $a = Get-DnsServerResourceRecord -ZoneName $Zona -Name '@' -RRType A `
+        -ErrorAction SilentlyContinue
+      if ($a) { $Ansible.Changed = $false; return }
+      nltest /dsregdns | Out-Null
+      if ($LASTEXITCODE) { throw "nltest /dsregdns: $LASTEXITCODE" }
+
+- name: DNS | resuelve solo a la IP del plan {{ dc_cordoba_dominio }}
+  ansible.windows.win_powershell:
+    parameters:
+      Nombre: "{{ dc_cordoba_dominio }}"
+      Servidor: "{{ red_win_vm.ip }}"
+    script: |
+      param($Nombre, $Servidor)
+      $ErrorActionPreference = 'Stop'
+      Clear-DnsClientCache
+      @(Resolve-DnsName $Nombre -Type A -Server $Servidor -DnsOnly |
+        Where-Object Type -eq A | ForEach-Object { "$($_.IPAddress)" })
+  register: dc_cordoba_a
+  changed_when: false
+  retries: 6
+  delay: 10
+  until: dc_cordoba_a.output | default([]) == [red_win_vm.ip]

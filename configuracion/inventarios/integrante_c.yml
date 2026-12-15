@@ -61,6 +61,9 @@ all:
     cordoba:
       vars:
         raiz_sede: Cordoba
+        # Ficha Maestra v2.0; el DNS de Xalapa reenvía esta zona al DC.
+        ad_dominio: ad.litoralcafe.mx
+        ad_netbios: LITORAL
       hosts:
         ben-cor-dc01:
           ansible_host: >-
@@ -70,15 +73,20 @@ all:
           ansible_connection: winrm
           ansible_winrm_scheme: http
           ansible_winrm_transport: ntlm
+          # La promoción y su reinicio tardan: más margen que el de fábrica.
+          ansible_winrm_operation_timeout_sec: 120
+          ansible_winrm_read_timeout_sec: 150
+          # Cuenta integrada de la ISO es-ES (red-y-vms.yml: windows_admin).
+          # Tras la promoción es LITORAL\Administrador, con la misma clave.
           ansible_user: >-
             {{ lookup('env', 'RAIZ_C_WIN_USER')
-               | default('Administrator', true) }}
+               | default('Administrador', true) }}
           ansible_password: >-
             {{ lookup('env', 'RAIZ_C_WIN_PASS')
                | default(lookup('file',
                                 raiz_c_secretos ~ '/windows_admin_password',
                                 errors='ignore'), true) }}
-    # Nodos con Zabbix Agent 2 (rol agente_zabbix en Linux; Windows, Fase 3.3).
+    # Nodos con Zabbix Agent 2 (rol agente_zabbix; Windows en su propio play).
     agentes_zabbix:
       children:
         huatusco:

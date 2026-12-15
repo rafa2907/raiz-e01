@@ -1,7 +1,7 @@
 ---
 # Punto de entrada de configuración del Integrante C (lo invoca
-# aprovisionamiento/laboratorio/Makefile.cordoba): red fija, agentes y
-# monitoreo.
+# aprovisionamiento/laboratorio/Makefile.cordoba): red fija, agentes, DC de
+# Córdoba y monitoreo.
 - name: Red del laboratorio en los nodos Linux del Integrante C
   hosts: monitoreo:huatusco
   become: true
@@ -13,6 +13,15 @@
   hosts: agentes_zabbix:!cordoba
   become: true
   roles:
+    - role: agente_zabbix
+
+# Windows: sin become (WinRM ya entra como Administrador). El orden importa:
+# nombre e IP (red_win) antes de promover; el agente, con el DNS del DC listo.
+- name: Controlador de dominio de Córdoba (AD DS + DNS) y su agente
+  hosts: cordoba
+  roles:
+    - role: red_win
+    - role: dc_cordoba
     - role: agente_zabbix
 
 - name: Monitoreo Zabbix

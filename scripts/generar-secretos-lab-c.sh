@@ -8,6 +8,8 @@
 #                                 (VMs por [127.0.0.1]:puerto, bases por alias)
 #   ansible_password              contraseña de consola del usuario ansible
 #   windows_admin_password        contraseña del Administrador de Windows
+#   ad_safe_mode_password         contraseña del modo de restauración de AD
+#                                 (DSRM) de ben-cor-dc01
 #   bases.pass                    clave de cifrado gpg de las bases .ova.gpg
 # En otra máquina se copia el .secrets/ del equipo: este script no reemplaza
 # nada existente, así que las bases y las VMs siguen coincidiendo.
@@ -42,6 +44,7 @@ gen_hex() { openssl rand -hex 24; }
 gen_win() { printf 'Rz-%s-%s9a\n' "$(openssl rand -hex 10)" "$(openssl rand -hex 4 | tr a-f A-F)"; }
 secreto "$DIR/ansible_password" gen_hex
 secreto "$DIR/windows_admin_password" gen_win
+secreto "$DIR/ad_safe_mode_password" gen_win
 gen_pass() { openssl rand -hex 32; }
 secreto "$DIR/bases.pass" gen_pass
 

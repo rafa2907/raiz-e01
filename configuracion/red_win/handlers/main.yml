@@ -1,0 +1,15 @@
+---
+- name: Reiniciar w32time
+  ansible.windows.win_service:
+    name: w32time
+    state: restarted
+  notify: Resincronizar hora
+
+- name: Resincronizar hora
+  ansible.windows.win_command: w32tm /resync /rediscover
+  register: red_win_resync
+  # Justo tras reiniciar el servicio puede responder "no time data".
+  retries: 6
+  delay: 5
+  until: red_win_resync.rc == 0
+  changed_when: true

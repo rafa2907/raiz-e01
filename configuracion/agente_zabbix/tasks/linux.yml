@@ -1,0 +1,43 @@
+---
+# El .deb viene precargado en raiz-base-debian13, pero el sellado de la base
+# borra los índices (*_Packages): hay que refrescarlos (solo índices, pocos MB)
+# para que apt encuentre el paquete; el .deb sale de la caché local.
+- name: Agente | instalar Zabbix Agent 2
+  ansible.builtin.apt:
+    name: zabbix-agent2
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Agente | servidor, nombre y metadatos
+  ansible.builtin.lineinfile:
+    path: "{{ agente_zabbix_conf }}"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - {key: Server, value: "{{ agente_zabbix_server }}"}
+    - {key: ServerActive, value: "{{ agente_zabbix_server }}"}
+    - {key: Hostname, value: "{{ agente_zabbix_hostname }}"}
+    - {key: HostMetadata, value: "{{ agente_zabbix_metadata }}"}
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Reiniciar zabbix-agent2
+
+- name: Agente | servicio activo y habilitado
+  ansible.builtin.service:
+    name: zabbix-agent2
+    state: started
+    enabled: true
+
+- name: Agente | aplicar cambios antes de comprobar
+  ansible.builtin.meta: flush_handlers
+
+- name: Agente | escucha en el puerto pasivo
+  ansible.builtin.wait_for:
+    port: "{{ agente_zabbix_puerto }}"
+    timeout: 30
+  when: not ansible_check_mode
