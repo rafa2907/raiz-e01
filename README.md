@@ -29,6 +29,8 @@ make deps && make up
 
 Recomendado: 16 GB de RAM y unos 40 GB libres en `$HOME`. Con menos RAM, `make up` pausa (`savestate`) las VMs que cada fase no necesita; `make lab-estado` muestra cuáles quedaron pausadas y `make lab-reanudar` las reanuda. `make lab-preflight` revisa herramientas, puertos NAT, disco, RAM y VMs ajenas en `raiz-lan` sin tocar ninguna VM.
 
+Operación diaria, rutas de logs, tiempos medidos y guion del simulacro: [docs/runbook-laboratorio.md](docs/runbook-laboratorio.md).
+
 El laboratorio local no usa la nube ni pide `az login`. La nube (Integrante D) va aparte con `make nube-up`, o junto con lo local con `make up-todo`.
 
 ## Punto de entrada único
@@ -73,6 +75,7 @@ make destroy CONFIRMAR_BORRADO_VM=SI
 - [ADR-004: Nube pública con Azure for Students](docs/adr/ADR-004-nube-publica-azure.md)
 - [Ficha técnica As-Built](docs/as-built.md)
 - [Runbook de recuperación y RTO](docs/runbook-recuperacion.md)
+- [Runbook operativo del laboratorio local (make up, logs, tiempos, Zabbix y simulacro)](docs/runbook-laboratorio.md)
 - [Informe de rendimiento](docs/informe-rendimiento.md)
 - [Guía de integración para el equipo](docs/guia-equipo-integracion.md)
 - [Declaración de uso de fuentes e IA](docs/declaracion-ia-fuentes.md)

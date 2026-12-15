@@ -137,12 +137,30 @@ def estado():
     z.cerrar()
 
 
+# Se ejecuta en ben-coa-mail01: Zabbix envía el cuerpo en base64, así que se
+# decodifica cada mensaje antes de buscar el host.
+LEER_BUZON = r"""
+import email, os, sys
+buzon, desde, host = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+for sub in ("new", "cur"):
+    d = os.path.join(buzon, sub)
+    for n in (os.listdir(d) if os.path.isdir(d) else []):
+        f = os.path.join(d, n)
+        t = os.path.getmtime(f)
+        if t < desde:
+            continue
+        with open(f, "rb") as fh:
+            m = email.message_from_binary_file(fh)
+        texto = "".join((p.get_payload(decode=True) or b"").decode("utf-8", "replace")
+                        for p in m.walk() if not p.is_multipart())
+        if host in texto or host in str(m.get("Subject", "")):
+            print("%s|%s" % (t, m.get("Subject", "").replace("\n", " ")))
+"""
+
+
 def correos(host, desde):
-    """Correos del buzón con el nombre del host, modificados después de 'desde'."""
-    script = (f"find {shlex.quote(BUZON)}/new {shlex.quote(BUZON)}/cur -type f -newermt @{int(desde)} "
-              f"-printf '%T@ %p\\n' 2>/dev/null | while read -r t f; do "
-              f"grep -q -F {shlex.quote(host)} \"$f\" && "
-              f"printf '%s|%s\\n' \"$t\" \"$(grep -m1 -i '^Subject:' \"$f\")\"; done; true")
+    """Correos del buzón que mencionan el host, modificados después de 'desde'."""
+    script = (f"python3 -c {shlex.quote(LEER_BUZON)} {shlex.quote(BUZON)} {desde} {shlex.quote(host)}")
     salida = ansible(INV_COA, "ben-coa-mail01", "ansible.builtin.shell", script, become=True)
     texto = salida.split("(stdout)", 1)[-1].replace("\\n", "\n")
     resultado = []
@@ -208,8 +226,9 @@ def medir(z, host, hostid, modo, con_correo, limite, r, ahora):
 
     def alerta(eventid):
         def f():
-            al = z.llamar("alert.get", {"eventids": eventid, "output": ["clock", "status", "error", "sendto"],
-                                         "filter": {"alerttype": 0}})
+            # Solo mensajes (con medio); en 7.0 alert.get no filtra por alerttype.
+            al = [a for a in z.llamar("alert.get", {"eventids": eventid, "output": [
+                "clock", "status", "error", "sendto", "mediatypeid"]}) if a["mediatypeid"] != "0"]
             return al[0] if al and al[0]["status"] in ("1", "2") else None
         return f
     al = esperar("el envío del correo por Zabbix", alerta(r["problem_eventid"]), 300)
