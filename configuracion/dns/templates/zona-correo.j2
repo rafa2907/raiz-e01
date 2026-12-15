@@ -1,0 +1,22 @@
+; Horizonte interno de correo. Contrato del Integrante B.
+{% set cuerpo %}
+{{ dns_ns }}. IN A {{ ip_idp }}
+{{ dns_correo_host }}. IN A {{ dns_correo_ip }}
+@ IN MX 10 {{ dns_correo_host }}.
+@ IN TXT "v=spf1 mx a ip4:{{ dns_correo_ip }} -all"
+_dmarc IN TXT "v=DMARC1; p={{ dns_correo_dmarc_politica }}; adkim=r; aspf=r; rua={{ dns_correo_dmarc_rua }}"
+{% if dns_correo_dkim_publica %}
+{{ dns_correo_dkim_selector }}._domainkey IN TXT (
+  "v=DKIM1; h=sha256; k=rsa; p="
+{% for fragmento in dns_correo_dkim_publica | regex_findall('.{1,200}') %}
+  "{{ fragmento }}"
+{% endfor %}
+)
+{% endif %}
+{% for nombre, ip in dns_correo_publicos_adicionales | dictsort %}
+{{ nombre }} IN A {{ ip }}
+{% endfor %}
+{% endset %}
+{% include '_soa.j2' %}
+
+{{ cuerpo }}

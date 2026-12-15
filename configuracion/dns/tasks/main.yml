@@ -47,6 +47,37 @@
   loop: "{{ dns_internos_de_publicos }}"
   notify: Recargar BIND
 
+- name: DNS | comprobar si el include de correo ya está inicializado
+  ansible.builtin.stat:
+    path: /etc/bind/raiz-correo.conf
+  register: dns_correo_include
+
+- name: DNS | inicializar el include y conservar una declaración de correo anterior
+  when: not dns_correo_include.stat.exists
+  block:
+    - name: DNS | leer la declaración anterior
+      ansible.builtin.slurp:
+        src: /etc/bind/named.conf.local
+      register: dns_declaracion_anterior
+
+    - name: DNS | inicializar el include de correo
+      ansible.builtin.copy:
+        content: "{{ (dns_correo_declaracion ~ '\n') if dns_correo_declaracion in dns_lineas_anteriores else '' }}"
+        dest: /etc/bind/raiz-correo.conf
+        owner: root
+        group: bind
+        mode: "0644"
+        force: false
+      vars:
+        dns_correo_declaracion: 'zone "{{ dominio_publico }}" { type primary; file "/etc/bind/db.{{ dominio_publico }}"; };'
+        dns_lineas_anteriores: "{{ (dns_declaracion_anterior.content | b64decode).splitlines() }}"
+
+- name: DNS | aplicar la configuración explícita de correo
+  ansible.builtin.include_tasks: publicar-correo.yml
+  when: dns_correo_zona_apex is not none
+  vars:
+    dns_correo_recargar_ahora: false
+
 - name: DNS | declaración de zonas
   ansible.builtin.template:
     src: named.conf.local.j2

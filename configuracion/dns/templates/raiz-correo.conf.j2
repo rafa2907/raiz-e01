@@ -1,0 +1,3 @@
+{% if dns_correo_zona_apex | default(false, true) | bool %}
+zone "{{ dominio_publico }}" { type primary; file "/etc/bind/db.{{ dominio_publico }}"; };
+{% endif %}

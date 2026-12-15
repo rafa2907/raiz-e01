@@ -1,6 +1,6 @@
 idp_dir: /opt/raiz/identidad
-idp_imagen_keycloak: quay.io/keycloak/keycloak:26.8.2
-idp_imagen_db: docker.io/library/postgres:17-alpine
+idp_imagen_keycloak: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+idp_imagen_db: docker.io/library/postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
 idp_heap: "-Xms256m -Xmx768m"
 idp_admin_cliente: raiz-automatizacion      # cuenta de servicio de arranque (sin contraseña humana)
 idp_rol_admin: admin-infra                  # rol que obliga MFA; lo recibe el grupo LDAP cn=ti
@@ -12,3 +12,15 @@ idp_sesion_maxima_seg: 36000
 
 # Los callbacks se resuelven exclusivamente en el cliente de Xalapa.
 idp_clientes_lab: true
+
+# Orígenes HTTPS exactos, procedentes del despliegue real de D. Vacío conserva el perfil previo.
+idp_oidc_produccion: false
+idp_portal_origen: ""
+idp_tienda_origen: ""
+idp_clientes_efectivos: >-
+  {{ oidc_clientes | combine({
+      'portal-trazabilidad': {'url': idp_portal_origen, 'pkce': true,
+        'redirect_uris': [idp_portal_origen ~ '/auth/callback'] if idp_portal_origen else []},
+      'tienda': {'url': idp_tienda_origen, 'pkce': true,
+        'redirect_uris': [idp_tienda_origen ~ '/tienda/callback'] if idp_tienda_origen else []}
+    }) if idp_oidc_produccion | bool else oidc_clientes }}

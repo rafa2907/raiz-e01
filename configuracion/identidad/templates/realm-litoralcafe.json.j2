@@ -5,7 +5,7 @@
              "userinfo.token.claim": "true", "claim.name": "groups"}
 } %}
 {% set clientes = [] %}
-{% for id, c in oidc_clientes.items() %}
+{% for id, c in idp_clientes_efectivos.items() %}
 {%   set callbacks = c.redirect_uris | default([]) %}
 {%   set retornos_logout = c.post_logout_redirect_uris | default([]) %}
 {%   set atributos = {} %}
@@ -16,10 +16,10 @@
        "publicClient": false, "clientAuthenticatorType": "client-secret", "secret": vault_oidc_secretos[id],
        "standardFlowEnabled": true, "implicitFlowEnabled": false,
        "directAccessGrantsEnabled": false, "serviceAccountsEnabled": false,
-       "rootUrl": c.url, "baseUrl": c.url, "redirectUris": callbacks, "webOrigins": [c.url],
+       "rootUrl": c.url, "baseUrl": c.url, "redirectUris": callbacks, "webOrigins": [c.url] if c.url else [],
        "attributes": atributos, "protocolMappers": [mapeador_grupos]}) %}
 {% endfor %}
-{% if idp_cliente_validacion %}
+{% if idp_cliente_validacion and not idp_oidc_produccion | bool %}
 {%   set _ = clientes.append({
        "clientId": "validacion-raiz", "name": "Validación automatizada (sin acceso a aplicaciones)",
        "enabled": true, "protocol": "openid-connect", "publicClient": true,

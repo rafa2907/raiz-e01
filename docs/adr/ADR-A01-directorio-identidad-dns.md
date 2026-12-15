@@ -55,3 +55,25 @@ ADR-A01 cubre directorio, identidad, PKI interna, DNS y el puente local para
 la VM de Xalapa. Para verificar el mínimo de cuatro ADR del equipo, revisar
 en el checkout autorizado las decisiones de correo y almacenamiento (B),
 virtualización, red y monitoreo (C) y aplicación, VPN y nube (D). La base del equipo consultada contiene ADR de OpenTofu, Ansible, contenedores y Azure. El equipo debe validar el alcance y la firma de sus ADR para la defensa.
+
+## Actualización del 11 de diciembre de 2026 — primer arranque
+
+**Contexto.** La instalación con clon dependía de una plantilla local y de una huella comunicada externamente. El anfitrión de evaluación debe poder partir de un checkout vacío sin crear una plantilla.
+
+| Alternativa | Reproducibilidad y confianza | Coste operativo |
+|---|---|---|
+| Clon de una plantilla registrada | Depende de la imagen, la identidad y el procedimiento previos del operador. | Inicio rápido con la plantilla disponible. Distribución y mantenimiento separados. |
+| Debian Cloud fijada con NoCloud y VirtualBox | Compilación y SHA-512 fijados. Semilla del primer arranque y clave de host controladas por el aprovisionador. | Descarga inicial y conversión. Las siguientes ejecuciones reutilizan imagen y estado. |
+
+Se adopta la segunda alternativa para Xalapa. El aprovisionamiento es imperativo y la configuración de los servicios sigue siendo declarativa en Ansible. El manifiesto privado conserva los UUID. Los cambios de hardware ajenos y los medios desconocidos detienen el borrado. Los paquetes Debian se resuelven contra los repositorios de la distribución y Compose fija los digests observados de Keycloak y PostgreSQL. La compatibilidad del núcleo con virtio es parte del arranque.
+
+Fuentes consultadas: [compilación oficial de Debian Cloud](https://cloud.debian.org/images/cloud/trixie/20261209-2687/), [NoCloud](https://docs.cloud-init.io/en/26.1/reference/datasources/nocloud.html), [referencia de VBoxManage](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/vboxmanage.html).
+
+Responsable de la decisión: Pamela Ruiz Guzmán, Integrante A. Firma y revisión humana por completar.
+
+
+Los callbacks OIDC explícitos se aplican también al realm activo por la API de administración. Así, un cambio de FQDN puede reproducirse por Ansible y conservar el volumen, el secreto y las credenciales existentes. Se mantienen S256 y las URI exactas.
+
+### Integración de diciembre
+
+Se mantiene la CA interna y la federación por LDAPS. Los clientes reales se habilitan por origen HTTPS explícito y quedan sujetos a PKCE S256 y al flujo de navegador existente. La zona privada apex de correo requiere activación expresa porque BIND respondería autoritativamente también por los demás nombres de `litoralcafe.mx`. Los nombres de SSO y correo conservan sus zonas específicas y los de Azure bajo `sslip.io` se resuelven aparte. Véanse el [contrato OIDC](../integracion-oidc.md) y el [runbook](../runbook-xalapa.md).

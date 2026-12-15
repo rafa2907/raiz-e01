@@ -1,0 +1,58 @@
+- name: Zabbix | instalar Agent 2
+  ansible.builtin.apt:
+    name: [zabbix-agent2, nftables]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+
+# Server restringe las consultas pasivas a la IP de C. ListenIP excluye la NIC NAT.
+- name: Zabbix | configurar agente según inventario
+  ansible.builtin.template:
+    src: zabbix_agent2.conf.j2
+    dest: /etc/zabbix/zabbix_agent2.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: '/usr/sbin/zabbix_agent2 -T -c %s'
+  notify: Reiniciar agente Zabbix de Xalapa
+
+- name: Zabbix | filtrar únicamente la entrada al puerto del agente
+  when: gestionar_servicios
+  block:
+    - name: Zabbix | reglas dedicadas de nftables
+      ansible.builtin.template:
+        src: raiz-xal-zabbix.nft.j2
+        dest: /etc/raiz-xal-zabbix.nft
+        owner: root
+        group: root
+        mode: "0644"
+        validate: '/usr/sbin/nft --check --file %s'
+      notify: Reiniciar filtro Zabbix de Xalapa
+
+    - name: Zabbix | instalar unidad de firewall dedicada
+      ansible.builtin.copy:
+        src: raiz-xal-zabbix-firewall.service
+        dest: /etc/systemd/system/raiz-xal-zabbix-firewall.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: xal_zabbix_unidad_firewall
+      notify: Reiniciar filtro Zabbix de Xalapa
+
+    - name: Zabbix | habilitar y cargar el filtro
+      ansible.builtin.systemd_service:
+        name: raiz-xal-zabbix-firewall.service
+        daemon_reload: "{{ xal_zabbix_unidad_firewall is changed }}"
+        state: started
+        enabled: true
+
+- name: Zabbix | habilitar y arrancar agente
+  ansible.builtin.systemd_service:
+    name: zabbix-agent2
+    state: started
+    enabled: true
+  when: gestionar_servicios
+
+- name: Zabbix | aplicar configuración antes de validar
+  ansible.builtin.meta: flush_handlers
