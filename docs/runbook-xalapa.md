@@ -48,21 +48,7 @@ Se midieron en el mismo invitado de pruebas con QEMU/KVM. El tiempo de restaurac
 - El agente escucha en `10.10.1.11:10050`, acepta pasivas de `xal_zabbix_server` y contacta `10.10.1.12:10051` para activas. La NIC NAT queda fuera de la escucha. La unidad `raiz-xal-zabbix-firewall` instala una tabla propia de nftables que descarta entrada a `10.10.1.11:10050/TCP` de cualquier origen distinto del servidor declarado. La tabla no modifica las reglas de Docker. El controlador no abre puertos de Zabbix al anfitrión.
 - C debe agregar `{name: hq-xal-idp01, ip: 10.10.1.11, port: 10050, os_type: linux, group: RAIZ-Xalapa}` a `zabbix_monitored_hosts` de su despliegue y ejecutar su mecanismo de registro contra `hq-xal-mon01` con credenciales custodiadas. El alta existente por API no enlaza plantillas y requiere verificar el resultado JSON-RPC. C debe asociar la plantilla Linux acorde a los chequeos activos o pasivos y comprobar el estado y los últimos datos. El alta y estado verde dependen del servidor.
 - El DNS mantiene A de `mail.litoralcafe.mx` y A/PTR interno de `ben-coa-mail01`. `dns_correo_zona_apex: true` activa MX, SPF y DMARC en la vista interna de `litoralcafe.mx`. Una zona autoritativa interna oculta los nombres públicos de ese dominio que no se declaren. Úsala en el laboratorio aislado o tras inventariar y reflejar los nombres públicos necesarios. `dns_correo_publicos_adicionales` permite definir los registros A que deban conservarse. Las zonas específicas de SSO y correo y los dominios externos `sslip.io` siguen resolviendo aparte.
-- B debe entregar el TXT público de `/etc/raiz/dns-correo-litoralcafe.mx.zone` o `raiz2026.txt`. Usar el selector confirmado en `dns_correo_dkim_selector` y la concatenación del valor `p=` en `dns_correo_dkim_publica`. B debe confirmar también el IP emisor real, dominio, destino MX y buzón de reportes DMARC si cambia su contrato. El TXT se omite mientras falta la clave pública. La publicación en el DNS público requiere la zona y autorización de su titular.
-
-Propuesta para revisión del equipo, en sustitución de las dos declaraciones del Makefile compartido:
-
-```make
-ifeq ($(SEDE),xalapa)
-up: xalapa-up
-destroy: xalapa-destroy
-else
-up: nube-up
-destroy: nube-destroy
-endif
-```
-
-El valor vacío conserva el alcance Azure actual. La delegación de B y C y el orden completo dependen del inventario y de la topología común aún por acordar.
+- Publica el TXT público mediante el objetivo descrito abajo. Mantén el selector y los datos de MX/SPF/DMARC coordinados con B si su contrato cambia.
 
 ## Publicar el DKIM generado por Coatepec
 
@@ -72,23 +58,26 @@ Configura `dns_correo_confirmar_horizonte: true` en el archivo privado de variab
 
 ```bash
 XALAPA_VARS_FILE=/ruta/privada/ajustes.yml \
-XALAPA_COATEPEC_INVENTARIO=.secrets/coatepec_vbox_hosts.ini \
+RAIZ_INVENTARIO=.secrets/coatepec_vbox_hosts.ini \
 make xalapa-dns-correo SEDE=xalapa
 ```
 
 La integración necesita DNS base y Coatepec ya configurado. En el inventario visible `mail_ldap_enabled` es falso. Si B habilita LDAPS, Xalapa debe completar identidad antes de configurar correo. La validación SMTP y los registros consultados por OpenDKIM se comprueban al final, cuando B tenga su VM disponible y use Xalapa como DNS.
 
-Propuesta para incorporar en el Makefile raíz en reemplazo de la declaración actual de `up`. Usa los puntos de entrada existentes de cada integrante. `coatepec-up` agrupa el arranque y la configuración de B.
+## Contrato de orquestación integral
 
-```make
-ifeq ($(SEDE),laboratorio-correo)
-up:
-	XALAPA_PREFIJO_LAN=16 $(MAKE) xalapa-up SEDE=xalapa
-	$(MAKE) coatepec-up
-	XALAPA_COATEPEC_INVENTARIO=.secrets/coatepec_vbox_hosts.ini $(MAKE) xalapa-dns-correo SEDE=xalapa
-else
-up: nube-up
-endif
-```
+`make up` reserva el alcance para todo RAÍZ. La ejecución debe ser secuencial cuando una fase consume salidas de otra. El inventario unificado de ejecución combina la fuente `RAIZ_INVENTARIO` con el fragmento privado generado por Xalapa. La fuente del equipo aporta correo, NAS, Windows, Huatusco, monitoreo y nube con sus credenciales, huellas y transportes autorizados. El fragmento de Xalapa aporta `hq-xal-idp01`, su SSH local con huella fija, prefijo, CA y Vault. No declares el host de Xalapa por segunda vez en `RAIZ_INVENTARIO`. Ansible mantiene `--limit hq-xal-idp01` para los plays de A y alcanza el host de correo solo por delegación. El equipo debe preparar los SSH/WinRM y el escalamiento de cada invitado antes de aplicar configuración. La automatización de A usa el escalamiento no interactivo provisionado por cloud-init y no requiere `-K`.
 
-Primero resuelve el acceso SSH de ambos inventarios. Si las VMs autorizadas de B ya existen en `raiz-lan`, indica sus UUID en `XALAPA_PARES_VBOX` para iniciar Xalapa con ellas.
+| Orden | Fase | Contrato |
+|---|---|---|
+| 1 | Preflight | Comprobar recursos, identidad de las VMs autorizadas, medios, accesos y autorización de Azure. Comprobar que el orquestador dispone de todas las fases y de las rutas acordadas. |
+| 2 | Aprovisionar | Ejecutar `make vm SEDE=xalapa` para A. Crear o reutilizar los recursos de Coatepec, Córdoba, Huatusco, monitoreo y Azure mediante los adaptadores de sus responsables. Materializar un inventario común de destinos reales. Si el equipo necesita el fragmento privado de A antes de configurar, ejecutar `make secretos SEDE=xalapa` después de arrancar su VM. Obtener los orígenes HTTPS de Portal y Tienda de las salidas de D para configurar OIDC. |
+| 3 | Infraestructura de identidad | Con `RAIZ_INVENTARIO` y `XALAPA_VARS_FILE` disponibles, ejecutar `make xalapa SEDE=xalapa`. Aporta DNS, LDAP, Keycloak, clientes OIDC y Agent 2. Preparar confianza de CA y custodia de secretos para los consumidores. |
+| 4 | Coatepec | Configurar almacenamiento y correo con el contrato de B. Esperar a que OpenDKIM haya generado su TXT público. |
+| 5 | Publicar DKIM | Ejecutar `make xalapa-dns-correo SEDE=xalapa` con el mismo inventario y la vista privada confirmada. Una aplicación posterior de DNS base conserva el registro publicado. |
+| 6 | Servicios y enlaces | Configurar Windows/AD y Huatusco. Conectar la red de laboratorio al túnel de D con las rutas y retornos acordados. Configurar Portal y Tienda con OIDC, callbacks definitivos y CA. Activar el Zabbix de C con SMTP de B, registrar los hosts de A, B, C y D y asociar las plantillas. |
+| 7 | Aceptación | Ejecutar `make validar SEDE=xalapa` y las validaciones de las otras sedes. Verificar consultas DNS desde los consumidores, DKIM por SMTP, SSO/MFA y recepción de métricas. La práctica integral empieza con esa aceptación. |
+
+Para `make destroy`, comprobar autorización y propiedad de los recursos de toda la ejecución antes de empezar. Quitar consumidores y recursos de nube, monitoreo y nodos de C, y Coatepec mediante los mecanismos de sus responsables. Xalapa se retira al final con `make xalapa-destroy CONFIRMAR_BORRADO_VM=SI`, que valida los UUID propios. Mantener un inventario de recursos reutilizados y excluirlos de la destrucción.
+
+En `main` (`3a683399d9929f89d4f24180ad72ba2874902029`), `up` y `destroy` todavía delegan solo a Azure. El playbook `configuracion/site.yml` aún inicia con Nube y espera que Xalapa se configure aparte. La rama `feat/integracion-equipo` (`c5da9a9`) tiene el mismo punto de entrada para Azure. El aprovisionador de C prepara VMs y monta ISO, con NIC NAT, pero aún requiere el arranque, la conexión a `raiz-lan` y el transporte automatizado de Windows y Huatusco. Los comandos integrales dependen de que el equipo conecte estas fases en una revisión común. Por ahora `make up` de esas referencias no levanta todo RAÍZ.

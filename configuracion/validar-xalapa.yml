@@ -4,6 +4,7 @@
   become: true
   gather_facts: false
   vars:
+    lab_prefijo: "{{ xal_prefijo_lan | default(16) }}"
     b: "{{ ldap_base }}"
     ldaps: "ldaps://{{ fqdn_ldap }}"
     token_url: "{{ url_sso }}/realms/{{ realm }}/protocol/openid-connect/token"

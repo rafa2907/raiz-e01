@@ -8,7 +8,9 @@ XALAPA_CONTROL := ./aprovisionamiento/lab/xalapa-vm.sh
 ayuda:
 	@printf '%s\n' 'crear | validar | destruir: RAÍZ (alcance integral, informa bloqueos).' \
 	  'Añade SEDE=xalapa para limitar la operación. destruir requiere CONFIRMAR_BORRADO_VM=SI.' \
-	  'revisar | estado | requisitos | recuperar COMPONENTE=dns|ldap|keycloak|db'
+	  'revisar | estado | requisitos | recuperar COMPONENTE=dns|ldap|keycloak|db' \
+	  'xalapa-up usa /16. XALAPA_PREFIJO_LAN=24 selecciona la prueba aislada.' \
+	  'RAIZ_INVENTARIO añade los hosts del equipo. xalapa-dns-correo se ejecuta después de Coatepec.'
 
 crear validar destruir requisitos revisar estado recuperar:
 	@$(XALAPA_CONTROL) $@

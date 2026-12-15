@@ -128,19 +128,14 @@ Ejecutado desde `hq-xal-ws01` con salida 0. El invitado tenía rutas locales hac
 La plantilla as-built de la Unidad 6 queda pendiente de localizar. Las
 plantillas de Proyecto Integrador localizadas pertenecen a Programación en Red.
 
-## Enlace entre sedes
+## Red aprobada para RAÍZ
 
-Xalapa conserva `10.10.1.11/24` en la red interna de VirtualBox `raiz-lan` y mantiene NAT para administración y salida. El contrato leído en `origin/main` sitúa a `hq-xal-mon01` en `10.10.1.12`. Coatepec usa `10.10.17.0/24` con correo en `.10` y NAS en `.11`. El inventario de referencia asigna `10.10.49.10` a Córdoba y `10.10.33.10` a Huatusco. La rama pública de C aún contiene una referencia divergente a `10.10.30.0/24` en `red-y-vms.yml`. Hay que confirmar redes, NIC LAN, DNS delegado de Córdoba y gateways antes de probar comunicación fuera de Xalapa.
+`raiz-lan` usa `10.10.0.0/16`. Xalapa arranca con `10.10.1.11/16`; Coatepec declara `10.10.17.10/16` y `10.10.17.11/16`. Los nodos previstos de C conservan las IP `10.10.49.10`, `10.10.33.10` y `10.10.1.12` para el DC, Huatusco y Zabbix. Su configuración de interfaz debe adoptar el prefijo acordado. Las secciones anteriores registran los ensayos históricos con `/24`. Un invitado nuevo de prueba aislada se obtiene con `XALAPA_PREFIJO_LAN=24 make xalapa-up SEDE=xalapa`. El controlador conserva el prefijo de VMs existentes y rechaza cambiarlo sobre el manifiesto. La ACL de BIND ya permite `10.10.0.0/16` y `10.20.0.0/16`. Se conservan las zonas inversas `/24`.
 
-| Diseño | Ventaja | Cambios y límites |
-|---|---|---|
-| `/24` por sede con enrutamiento | Representa sedes separadas y permite aplicar ACL por enlace | Acordar gateway para cada VLAN o red interna, retorno, reenvío IP y reglas de DNS, LDAPS, SMTP y Zabbix. Compartir `raiz-lan` con prefijos distintos no crea rutas. |
-| `/16` en una sola LAN de laboratorio | Simplifica alcance directo en el mismo dominio L2 | Cambiar prefijos de forma coordinada en cada VM, revisar ACL y proteger el segmento compartido. Sigue necesitando ruta a la nube. |
+| Destino desde Xalapa | Ruta a confirmar con D |
+|---|---|
+| `10.10.240.1/32` | Via la IP LAN real del equipo que termina WireGuard. El peer de nube `.1` cae dentro del `/16` conectado. La ruta más específica evita que Xalapa lo busque por ARP en `raiz-lan`. Solo anunciar `10.10.240.0/24` si D requiere acceso a todo el segmento del túnel. |
+| `10.20.0.0/16` | Via ese mismo equipo de laboratorio. Su perfil WireGuard permite `10.10.240.1/32` y `10.20.0.0/16`. D debe confirmar su IP LAN, interfaz, reenvío y reglas de firewall. |
+| Retorno desde Azure | El peer de nube admite `10.10.240.2/32` y `10.10.0.0/16`. Validar retorno hacia `10.10.1.11` y los demás hosts, incluido el enrutamiento de la VNet cuando el tráfico salga de otra máquina Azure. |
 
-Para la entrega se recomienda conservar los `/24` y acordar el enrutamiento por escrito. D genera la configuración del par WireGuard de laboratorio `10.10.240.2/24`, con túnel a `10.10.240.1` y red Azure `10.20.0.0/16`. Hace falta aplicar el perfil en el router o nodo de laboratorio acordado y comprobar rutas de regreso, reenvío, ACL y resolución de `sso.litoralcafe.mx`. El DNS de Xalapa conserva la resolución de nombres internos y el reenvío condicional existente a Córdoba.
-
-## Perfil de laboratorio acordado entre A y B
-
-`XALAPA_PREFIJO_LAN=16 make xalapa-up SEDE=xalapa` prepara un invitado nuevo con `10.10.1.11/16` en `raiz-lan`. El controlador conserva el prefijo en su registro y la validación comprueba la interfaz activa. El valor predeterminado para el despliegue independiente sigue en `/24`. La rama de B `feat/coatepec-vbox` en `067b00e` ya genera `10.10.17.10/16` y `10.10.17.11/16`. El alcance A+B de la propuesta selecciona `/16` para Xalapa. Verifica que instancias de B creadas antes del cambio tengan aplicado el nuevo prefijo antes de probar conectividad.
-
-C mantiene Córdoba en `10.10.49.0/24` y declara a Huatusco en `10.10.33.10`. El bosque previsto en el script de Windows es `cor.int.litoralcafe.mx`. Cableado virtual, DNS real de AD y rutas de retorno deben confirmarse con C. En D, WireGuard conserva `10.10.240.1/24` y `10.10.240.2/24`, y la nube conserva `10.20.0.0/16`. La ruta conectada hacia `10.10.0.0/16` abarca también el rango del túnel. Coordina una ruta más específica para el túnel a través de su gateway si Xalapa debe alcanzarlo. La ACL de BIND ya permite `10.10.0.0/16` y `10.20.0.0/16`. Las zonas inversas conservan sus límites `/24`.
+Con el enlace disponible, ejecutar `ip route get 10.10.240.1` e `ip route get 10.20.1.10` en Xalapa y comprobar el retorno desde el extremo D. La IP LAN del router aún no está publicada en las ramas revisadas. Xalapa conserva la NIC NAT de administración y no añade rutas con un gateway supuesto. El stub del bosque de Córdoba permanece en `cor.int.litoralcafe.mx`.

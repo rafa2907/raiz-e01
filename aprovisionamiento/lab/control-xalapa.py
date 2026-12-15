@@ -28,7 +28,8 @@ SEED = INSTANCE / "cidata.iso"
 PORT = 2211
 NETWORK = "raiz-lan"
 LAN_IP = "10.10.1.11"
-DEFAULT_LAN_PREFIX = 24
+DEFAULT_LAN_PREFIX = 16
+LEGACY_LAN_PREFIX = 24
 PROJECT_PEERS = {"hq-xal-mon01", "ben-coa-mail01", "ben-coa-nas01",
                  "ben-cor-dc01", "ben-hua-srv01", "nube-app01"}
 BUILD = "20261209-2687"
@@ -195,7 +196,7 @@ def mac_addresses(record):
 
 
 def lan_prefix(record=None):
-    stored = DEFAULT_LAN_PREFIX if record is None else record.get("lan_prefix", DEFAULT_LAN_PREFIX)
+    stored = DEFAULT_LAN_PREFIX if record is None else record.get("lan_prefix", LEGACY_LAN_PREFIX)
     value = os.environ.get("XALAPA_PREFIJO_LAN", str(stored))
     if value not in {"16", "24"}:
         raise RuntimeError("XALAPA_PREFIJO_LAN admite 16 o 24")
@@ -377,7 +378,7 @@ def inventory_write(directory, private):
     inventory = directory / "hosts.yml"
     hostvars = {"ansible_host": "127.0.0.1", "ansible_port": PORT, "ansible_user": "ansible",
                 "iface_lan": "raizlan", "xal_red_cloud_init": True,
-                "lab_prefijo": lan_prefix(read_manifest() if private else None)}
+                "xal_prefijo_lan": lan_prefix(read_manifest() if private else None)}
     if private:
         hostvars["ansible_ssh_common_args"] = shlex.join(ssh_options())
     inventory.write_text(json.dumps({"all": {"children": {"xalapa": {"hosts": {VM: hostvars}}}}}))
@@ -395,12 +396,14 @@ def playbook(name, *args):
     variables = os.environ.get("XALAPA_VARS_FILE")
     if variables:
         args = ("--extra-vars", f"@{Path(variables).expanduser().resolve(strict=True)}", *args)
-    inventories = ("-i", inventory)
+    team_inventory = os.environ.get("RAIZ_INVENTARIO")
     if name == "dns-correo-xalapa":
-        coatepec = os.environ.get("XALAPA_COATEPEC_INVENTARIO")
-        if not coatepec:
-            raise RuntimeError("Indica el inventario autorizado en XALAPA_COATEPEC_INVENTARIO")
-        inventories = ("-i", Path(coatepec).expanduser().resolve(strict=True), *inventories)
+        team_inventory = team_inventory or os.environ.get("XALAPA_COATEPEC_INVENTARIO")
+        if not team_inventory:
+            raise RuntimeError("Indica el inventario autorizado en RAIZ_INVENTARIO o XALAPA_COATEPEC_INVENTARIO")
+    inventories = ("-i", inventory)
+    if team_inventory:
+        inventories = ("-i", Path(team_inventory).expanduser().resolve(strict=True), *inventories)
     run("ansible-playbook", *inventories, "--vault-password-file", INSTANCE / "vault-pass",
         f"configuracion/{name}.yml", "--limit", VM, *args, env=ansible_environment())
 
