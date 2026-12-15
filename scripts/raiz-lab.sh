@@ -291,17 +291,18 @@ fase_verificar() {
   preparar hq-xal-idp01
   esperar_ssh_xalapa
   make_xalapa validar SEDE=xalapa || fallos=$((fallos + 1))
+  # Con hq-xal-idp01 encendida: la verificación de Coatepec puede pausarla.
+  log "Verificación · registros de correo servidos por BIND en Xalapa"
+  r=$(ssh_xalapa dig +short @127.0.0.1 raiz2026._domainkey.litoralcafe.mx TXT || true)
+  if [[ "$r" == *p=* ]]; then echo "DKIM raiz2026 publicado: ${r:0:60}..."; else
+    aviso "BIND no devuelve el TXT DKIM raiz2026"; fallos=$((fallos + 1)); fi
+  ssh_xalapa dig +short @127.0.0.1 litoralcafe.mx MX || fallos=$((fallos + 1))
 
   log "Verificación · Coatepec (inventario unificado, sin -K)"
   preparar ben-coa-mail01 ben-coa-nas01
   ansible -i "$INV_COA" coatepec -m ansible.builtin.ping || fallos=$((fallos + 1))
   ansible -i "$INV_COA" correo -b -m ansible.builtin.command \
     -a 'systemctl is-active postfix dovecot opendkim' || fallos=$((fallos + 1))
-  log "Verificación · registros de correo servidos por BIND en Xalapa"
-  r=$(ssh_xalapa dig +short @127.0.0.1 raiz2026._domainkey.litoralcafe.mx TXT || true)
-  if [[ "$r" == *p=* ]]; then echo "DKIM raiz2026 publicado: ${r:0:60}..."; else
-    aviso "BIND no devuelve el TXT DKIM raiz2026"; fallos=$((fallos + 1)); fi
-  ssh_xalapa dig +short @127.0.0.1 litoralcafe.mx MX || fallos=$((fallos + 1))
 
   log "Verificación · Huatusco, Córdoba y monitoreo (idempotencia: --check --diff)"
   pausar ben-coa-nas01
