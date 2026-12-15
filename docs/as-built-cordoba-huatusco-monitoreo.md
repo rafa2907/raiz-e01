@@ -1,19 +1,59 @@
 # Ficha Técnica As-Built — Integrante C (Córdoba, Huatusco y Monitoreo)
 
-## 1. Alcance y componentes en el repositorio
-- **Monitoreo centralizado (`configuracion/monitoreo.yml` y rol `configuracion/monitoreo/`):** Configura PostgreSQL, Zabbix Server, Zabbix Frontend y Zabbix Agent 2 (`hq-xal-mon01`, IP por defecto `10.10.1.12` en el rol y `10.10.1.12` en `ben-cor-lab.md`), registra hosts en `/etc/zabbix/hosts_raiz.json` (`nube-app01` en `10.10.240.1:10050`, `ben-cor-dc01` en `10.10.49.10:10050`, `ben-hua-srv01` en `10.10.33.10:10050`), guarda parámetros SMTP en `/etc/zabbix/alertas_correo.conf` (`ben-coa-mail01:25`, `monitoreo@litoralcafe.mx`) e instala `/usr/local/bin/validar_recuperar_monitoreo.sh`.
-- **Aprovisionamiento de laboratorio (`aprovisionamiento/laboratorio/`):**
-- `red-y-vms.yml` y `scripts/provisionar_lab.sh`: Definen `ben-cor-dc01` (`10.10.49.10`, 2 vCPU, 4096 MB RAM, 60 GB) y `ben-hua-srv01` (`debian-13`, `10.10.33.10`, 2 vCPU, 2048 MB RAM, 30 GB) sobre VirtualBox (`provisionar_lab.sh` busca un ISO de Windows Server 2025 y crea VMs Windows con `--ostype Windows2022_64`).
-- `windows/setup-ben-cor-dc01.ps1`: Renombra el host a `ben-cor-dc01`, instala `AD-Domain-Services` y `DNS` (con `Install-ADDSForest` comentado y `DomainName = "cor.int.litoralcafe.mx"` por defecto) y crea la regla de firewall `Zabbix Agent 10050` para `10.10.1.12` en `10050/TCP`.
+Estado en `feat/integracion-unificada`. Operación y tiempos:
+[`runbook-laboratorio.md`](runbook-laboratorio.md). Decisiones:
+[`ADR-C01`](adr/ADR-C01-hipervisor-y-monitoreo.md). Detalle por fase:
+[`trazabilidad-integrante-c.md`](trazabilidad-integrante-c.md).
 
-## 2. Entorno de prueba y restricciones
-- **Versión de Windows Server:** En las pruebas del entorno de Córdoba se empleó **Windows Server 2022**, a diferencia de la referencia a Windows Server 2025 en la documentación y en el patrón de ISO de `provisionar_lab.sh`.
-- **Restricción de memoria (16 GB RAM):** El equipo anfitrión dispone de 16 GB de RAM, por lo que no se mantienen encendidas simultáneamente todas las VMs del proyecto ni ambas VMs de `red-y-vms.yml` en operación continua; la validación del rol de monitoreo se ejecutó en entorno local (`debiany`).
-- **Puntos pendientes / de integración conjunta:** El alta automática de hosts vía API JSON-RPC permanece omitida (`skipping`) sin token; la integración OIDC del cliente `monitoreo` (`https://hq-xal-mon01.int.litoralcafe.mx`), el envío real de alertas hacia `ben-coa-mail01:25` y las pruebas de rutas/filtros (`DNS` 53, `LDAPS` 636, `OIDC/HTTPS` 443) dependen de la integración con los demás nodos/integrantes.
+## 1. Nodos desplegados
 
-## 3. Evidencia de ejecución e idempotencia
-- **Simulación (`--check --diff`):** `ok=9 changed=7 unreachable=0 failed=0 skipped=3`.
-- **Ejecución real #1:** `ok=11 changed=9 unreachable=0 failed=0 skipped=1` (reinicio de `zabbix-server` y `zabbix-agent2`).
-- **Ejecución real #2 (idempotencia):** `ok=9 changed=0 unreachable=0 failed=0 skipped=1`.
-- **Verificación de servicios:** `/usr/local/bin/validar_recuperar_monitoreo.sh` reporta `postgresql`, `zabbix-server` y `zabbix-agent2` activos.
-- **Prueba de caída y RTO medido:** Al detener `zabbix-agent2` y ejecutar `/usr/local/bin/validar_recuperar_monitoreo.sh`, se detectó la caída y se recuperó en `0.046 s` (`real 0m0.046s`).
+Definidos en `aprovisionamiento/laboratorio/red-y-vms.yml`, en VirtualBox
+sobre la red interna `raiz-lan` (`10.10.0.0/16`):
+
+| VM | SO | IP | vCPU / RAM / disco | Acceso desde el anfitrión | Función |
+|----|----|----|--------------------|---------------------------|---------|
+| `hq-xal-mon01` | Debian 13 | `10.10.1.12` | 2 / 2048 MB / 20 GB | SSH `127.0.0.1:2212`, web `127.0.0.1:18012` | Zabbix Server 7.0 + PostgreSQL + frontend |
+| `ben-hua-srv01` | Debian 13 | `10.10.33.10` | 1 / 1536 MB / 20 GB | SSH `127.0.0.1:2233` | Nodo de Huatusco con Zabbix Agent 2 |
+| `ben-cor-dc01` | Windows Server 2025 | `10.10.49.10` | 2 / 3072 MB / 60 GB | WinRM `127.0.0.1:55985` | DC de `ad.litoralcafe.mx` (NetBIOS `LITORAL`), DNS y Zabbix Agent 2 |
+
+## 2. Componentes en el repositorio
+
+- **Aprovisionamiento:** `aprovisionamiento/laboratorio/scripts/vm-lab-c.sh`
+  (`VBoxManage`). Por defecto restaura bases cifradas (`bases.yml`, `.ova.gpg`);
+  sin bases ni llave instala desde ISO sin intervención (`RAIZ_C_MODO=auto|base|iso`).
+  Punto de entrada propio: `aprovisionamiento/laboratorio/Makefile.cordoba`
+  (`lab-c-up`); integrado: `make up` (`scripts/raiz-lab.sh`).
+- **Configuración** (`configuracion/laboratorio_c.yml`, inventario
+  `configuracion/inventarios/integrante_c.yml`):
+  - `red_lab_c` / `red_win`: IP del plan, DNS y hora (se corrige si difiere > 60 s).
+  - `agente_zabbix`: Zabbix Agent 2 en Linux y Windows (ZIP oficial con sha256 fijado).
+  - `dc_cordoba`: bosque `ad.litoralcafe.mx`, DNS con reenvío de `int.litoralcafe.mx` a Xalapa (`10.10.1.11`).
+  - `monitoreo`: servidor Zabbix y, por API (`tasks/api.yml`), registro de todos los nodos con plantilla y grupo por sede, borrado del host de fábrica y alertas por correo.
+- **Alertas:** medio *Email* hacia el relay de Coatepec `10.10.17.10:25`, de
+  `monitoreo@litoralcafe.mx` a `rsolis@litoralcafe.mx`; acción
+  *RAIZ alertas por correo* (severidad ≥ Warning, problema y recuperación).
+  Credenciales en `.secrets/monitoreo.yml`, fuera de Git.
+- **Recuperación local:** `/usr/local/bin/validar_recuperar_monitoreo.sh`
+  reinicia `postgresql`, `zabbix-server` o `zabbix-agent2` si están caídos.
+
+## 3. Restricciones conocidas
+
+- **16 GB de RAM:** las seis VMs del laboratorio no caben a la vez; `make up`
+  pausa con `savestate` las que una fase no usa (runbook §9).
+- **Sin agente:** `ben-coa-mail01` y `ben-coa-nas01` (pendiente con B);
+  `nube-app01` (`10.10.240.1`) solo es alcanzable por WireGuard, cuyo extremo
+  en el laboratorio no está automatizado.
+- **Base WS2025 sin `sysprep`:** válida para un único DC (trazabilidad, P4).
+
+## 4. Evidencia
+
+- **Verificación integrada (2026-12-15):** `make up` → «Laboratorio RAÍZ
+  verificado», `changed=0` en la segunda pasada y DNS cruzado Xalapa ↔ Córdoba
+  en ambos sentidos (`pruebas/resultados/make-up-verificar-2026-12-15-0817.log`).
+- **Alerta por correo (2026-12-15):** agente de `ben-hua-srv01` detenido →
+  Problem en 225 s, correo firmado con DKIM en el buzón 1.1 s después,
+  *Resolved* 55.6 s tras levantarlo
+  (`pruebas/resultados/zabbix_tiempos_ben-hua-srv01_20261215_084246.json`).
+- **Primera fase del rol de monitoreo (noviembre, solo `hq-xal-mon01`):**
+  segunda ejecución `changed=0`; recuperación local de `zabbix-agent2` con
+  `validar_recuperar_monitoreo.sh` en `0.046 s`.
