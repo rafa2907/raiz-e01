@@ -12,6 +12,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      # El primer arranque (initdb) tarda ~2 min en discos mecánicos; los
+      # fallos dentro de este periodo no cuentan para marcarla unhealthy.
+      start_period: 180s
 
   keycloak:
     image: {{ idp_imagen_keycloak }}
