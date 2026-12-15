@@ -9,7 +9,9 @@ zone "{{ z.nombre }}" { type primary; file "/etc/bind/db.{{ z.nombre }}"; };
 {% for r in dns_reenvio_condicional %}
 zone "{{ r.zona }}" { type forward; forward only; forwarders { {% for d in r.destinos %}{{ d }}; {% endfor %}}; };
 {% endfor %}
+{# forwarders vacío: sin él, los reenviadores globales (1.1.1.1, 9.9.9.9) se
+   llevan también estas consultas y Internet responde NXDOMAIN. #}
 {% for r in dns_zonas_ad %}
-zone "{{ r.zona }}" { type static-stub; server-addresses { {% for d in r.destinos %}{{ d }}; {% endfor %}}; };
+zone "{{ r.zona }}" { type static-stub; server-addresses { {% for d in r.destinos %}{{ d }}; {% endfor %}}; forwarders { }; };
 {% endfor %}
 include "/etc/bind/raiz-correo.conf";
