@@ -11,7 +11,7 @@ bases:
     sha256: 3c35c4533d9e75a3f3cb0056a6b441e8f663d70cd4f758d715102fd90bd8293c
     tamano_bytes: 740160095
     ova_sha256: f248828a6dba75664d616666bd98e1bbc433988411b054a9d4d69ad1bb1f9b95
-    drive_id: ''
+    drive_id: 12dYdaNTAmdWEPHTXyv9mnrbE6NU4Ehz_
     iso: debian-13.7.0-amd64-netinst.iso
     iso_sha256: a7ef94ac2fb9a7fec454552abd629b7cc9d5155c886165a45649f5ce6167e355
     commit: 532c5b6+cambios
@@ -22,7 +22,7 @@ bases:
     sha256: 6a87a80795dea22de5830e0149dbe75282a5bf4e492ba33149f239548926fce0
     tamano_bytes: 12393810788
     ova_sha256: 5f858aec168821d90b9ab184b951b547ebf8bbcdebc4c8810dad8c95b917aae7
-    drive_id: ''
+    drive_id: 1KDLJOqdwKwqMSbiMyfWPb34KRRBqUJYn
     iso: 26100.32230.260111-0550.lt_release_svc_refresh_SERVER_EVAL_x64FRE_es-es.iso
     iso_sha256: 8f27939fbed7bcd6235700fce5f2be9748e46639d329e050a5fe5da4b99041aa
     commit: 532c5b6+cambios
