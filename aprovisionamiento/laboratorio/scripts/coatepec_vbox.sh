@@ -6,8 +6,9 @@ USUARIO_SSH="orison"
 LLAVE_PUBLICA=".secrets/ssh/raiz_nube_ed25519.pub"
 ARCHIVO_INVENTARIO=".secrets/coatepec_vbox_hosts.ini"
 
-PUERTO_SSH_NAS="2212"
-PUERTO_SSH_MAIL="2213"
+# 2212 es de hq-xal-mon01 (red-y-vms.yml); 2211 Xalapa, 2233 Huatusco, 55985 Córdoba.
+PUERTO_SSH_NAS="${RAIZ_COA_NAS_SSH:-2214}"
+PUERTO_SSH_MAIL="${RAIZ_COA_MAIL_SSH:-2213}"
 
 CARPETA_IMAGENES="${XDG_CACHE_HOME:-$HOME/.cache}/raiz-e01/imagenes"
 CARPETA_DISCOS="${XDG_DATA_HOME:-$HOME/.local/share}/raiz-e01/coatepec-vbox"

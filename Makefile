@@ -10,10 +10,11 @@ PORTAL_DIR := contenedores/portal
 
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
         nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy \
-        up destroy audit-secrets check-all
+        up destroy reconstruir up-todo lab-preflight lab-verificar lab-estado \
+        lab-reanudar lab-inventario audit-secrets check-all
 
 help: ## Muestra los comandos disponibles
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 secrets: ## Genera secretos locales idempotentes en .secrets/ (fuera de Git)
 	@$(WITH_TOOLING) python3 scripts/ensure_secrets.py
@@ -105,9 +106,35 @@ nube-loadtest: ## Ejecuta prueba de carga k6 contra Azure y actualiza informe
 nube-destroy: ## Destruye toda la infraestructura en Azure y guarda evidencia
 	@$(WITH_TOOLING) bash scripts/destruir_y_evidenciar_nube.sh
 
-up: nube-up ## Punto de entrada único: construye la infraestructura desde cero
+# Laboratorio local completo (A, B y C en VirtualBox). No requiere az login:
+# la nube (D) va aparte con nube-up / nube-destroy.
+RAIZ_LAB := ./scripts/raiz-lab.sh
 
-destroy: nube-destroy ## Punto de entrada único: destruye la infraestructura en la nube
+up: ## Levanta y verifica TODO el laboratorio local: Xalapa -> Coatepec -> DKIM -> Huatusco/monitoreo -> Córdoba
+	@$(RAIZ_LAB) up
+
+destroy: ## Borra el laboratorio local de A, B y C (CONFIRMAR_BORRADO_VM=SI); no toca Azure
+	@$(RAIZ_LAB) destroy
+
+reconstruir: ## destroy + up: prueba desde cero (CONFIRMAR_BORRADO_VM=SI)
+	@$(RAIZ_LAB) destroy && $(RAIZ_LAB) up
+
+lab-preflight: ## Comprobaciones previas a make up sin tocar VMs
+	@$(RAIZ_LAB) preflight
+
+lab-verificar: ## Verificación integral del laboratorio local (por sede y DNS cruzado)
+	@$(RAIZ_LAB) verificar
+
+lab-estado: ## Estado de las seis VMs, RAM libre y VMs pausadas
+	@$(RAIZ_LAB) estado
+
+lab-reanudar: ## Reanuda las VMs pausadas por RAM mientras quepan
+	@$(RAIZ_LAB) reanudar
+
+lab-inventario: ## Grafo del inventario unificado (C + Coatepec + Xalapa)
+	@$(RAIZ_LAB) inventario
+
+up-todo: up nube-up ## Laboratorio local y después la nube (requiere az login)
 
 audit-secrets: ## Verifica que no existan secretos en Git ni en su historial
 	@bash pruebas/auditar_secretos.sh
@@ -118,12 +145,14 @@ check-all: audit-secrets ## Valida OpenTofu, sintaxis Ansible de las 4 sedes y s
 	tofu -chdir=$(TF_DIR) validate && \
 	ANSIBLE_CONFIG=ansible.cfg ansible-playbook --syntax-check configuracion/sitio.yml configuracion/destruir-idp.yml && \
 	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook -i configuracion/inventarios/ejemplo_hosts.ini --syntax-check configuracion/site.yml configuracion/nube.yml configuracion/almacenamiento.yml configuracion/correo.yml configuracion/monitoreo.yml && \
+	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook -i configuracion/inventarios/integrante_c.yml -i configuracion/inventarios/coatepec_lab.yml --syntax-check configuracion/laboratorio_c.yml && \
 	for s in aprovisionamiento/lab/*.sh aprovisionamiento/laboratorio/scripts/*.sh pruebas/*.sh scripts/*.sh; do \
 	  bash -n "$$s"; \
 	done && \
 	echo "CHECK_ALL_OK"
 
 include aprovisionamiento/lab/Makefile.xalapa
+include aprovisionamiento/laboratorio/Makefile.cordoba
 
 .PHONY: coatepec-up coatepec-down coatepec-destroy
 

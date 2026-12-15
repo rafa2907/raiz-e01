@@ -1,18 +1,36 @@
 ---
-# Playbook maestro del equipo RAÍZ (Coatepec, Córdoba/Huatusco y Nube)
-# Nota: HQ-XAL (Integrante A) se ejecuta con su bóveda e inventario en configuracion/sitio.yml (`make xalapa` / `make crear`).
-- name: Configurar sede NUBE (Integrante D)
-  ansible.builtin.import_playbook: nube.yml
-  tags: [nube, portal]
+# Playbook maestro del equipo RAÍZ, en el orden de arranque acordado:
+#   1. Xalapa (A): DNS base, directorio e identidad en hq-xal-idp01.
+#   2. Coatepec (B): NAS y correo; OpenDKIM genera raiz2026 en ben-coa-mail01.
+#   3. Xalapa (A): lee el p= de /etc/opendkim/keys/litoralcafe.mx/raiz2026.txt
+#      y publica la zona apex privada en BIND (dns_correo_zona_apex: true).
+#   4. Huatusco y Córdoba (C): red, agentes Zabbix y AD DS ad.litoralcafe.mx;
+#      al final, el servidor Zabbix de hq-xal-mon01 con alertas vía Coatepec.
+#   5. Nube (D): portal y Tienda en Azure; paso aparte (make nube-up).
+# Cada sede corre con su propio inventario y secretos; quien orquesta el
+# laboratorio completo es scripts/raiz-lab.sh (make up), que respeta este orden
+# y la RAM del anfitrión. Xalapa usa su bóveda privada: sus pasos solo corren
+# con la etiqueta xalapa desde control-xalapa.py.
+- name: Xalapa | DNS base, OpenLDAP y Keycloak (Integrante A)
+  ansible.builtin.import_playbook: xalapa.yml
+  tags: [never, xalapa]
 
-- name: Configurar almacenamiento NAS en BEN-COA (Integrante B)
+- name: Coatepec | almacenamiento NAS (Integrante B)
   ansible.builtin.import_playbook: almacenamiento.yml
   tags: [almacenamiento, coatepec]
 
-- name: Configurar correo corporativo en BEN-COA (Integrante B)
+- name: Coatepec | correo corporativo y OpenDKIM (Integrante B)
   ansible.builtin.import_playbook: correo.yml
   tags: [correo, coatepec]
 
-- name: Configurar monitoreo Zabbix (Integrante C)
-  ansible.builtin.import_playbook: monitoreo.yml
-  tags: [monitoreo, cordoba]
+- name: Xalapa | DKIM de Coatepec en la zona apex de BIND (A y B)
+  ansible.builtin.import_playbook: dns-correo-xalapa.yml
+  tags: [never, xalapa, dns-correo]
+
+- name: Huatusco, Córdoba y monitoreo Zabbix (Integrante C)
+  ansible.builtin.import_playbook: laboratorio_c.yml
+  tags: [cordoba, huatusco, monitoreo]
+
+- name: Nube | portal de trazabilidad y Tienda (Integrante D)
+  ansible.builtin.import_playbook: nube.yml
+  tags: [nube, portal]

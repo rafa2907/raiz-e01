@@ -24,4 +24,4 @@
 ## 3. Correlación con Monitoreo (Zabbix / Métricas `/metrics`)
 
 - El endpoint `/metrics` expone `raiz_portal_requests_total`, `raiz_portal_errors_total`, `raiz_portal_lots_total` y `raiz_portal_uptime_seconds`.
-- El contenedor `zabbix-agent2` reporta CPU, memoria y disponibilidad del puerto `8000`/`443` hacia `hq-xal-mon01` (`10.10.1.20`) a través del túnel WireGuard `wg0` (`10.10.240.1/24`), permitiendo correlacionar picos de VUs con consumo de CPU en `portal-app` y `portal-db`.
+- El contenedor `zabbix-agent2` reporta CPU, memoria y disponibilidad del puerto `8000`/`443` hacia `hq-xal-mon01` (`10.10.1.12`) a través del túnel WireGuard `wg0` (`10.10.240.1/24`), permitiendo correlacionar picos de VUs con consumo de CPU en `portal-app` y `portal-db`.

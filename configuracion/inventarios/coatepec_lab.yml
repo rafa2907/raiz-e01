@@ -1,0 +1,30 @@
+---
+# Coatepec (Integrante B) en el laboratorio VirtualBox, para el inventario
+# unificado de scripts/raiz-lab.sh. Mismos puertos (2214 y 2213), usuario y
+# llave que genera aprovisionamiento/laboratorio/scripts/coatepec_vbox.sh:
+# orison con sudo sin contraseña, así que no hace falta -K.
+# El known_hosts lo llena raiz-lab.sh con ssh-keyscan justo después de
+# coatepec-up; lo necesita la lectura de DKIM de Xalapa, que exige
+# host_key_checking.
+all:
+  children:
+    coatepec:
+      children:
+        almacenamiento:
+          hosts:
+            ben-coa-nas01:
+              ansible_port: 2214
+              nas_raid_disks: [/dev/sdb, /dev/sdc, /dev/sdd]
+        correo:
+          hosts:
+            ben-coa-mail01:
+              ansible_port: 2213
+      vars:
+        ansible_host: 127.0.0.1
+        ansible_user: orison
+        raiz_sede: Coatepec
+        coa_secretos: "{{ inventory_dir }}/../../.secrets"
+        ansible_ssh_private_key_file: "{{ coa_secretos }}/ssh/raiz_nube_ed25519"
+        ansible_ssh_common_args: >-
+          -o UserKnownHostsFile={{ coa_secretos }}/lab/known_hosts_coatepec
+          -o StrictHostKeyChecking=yes

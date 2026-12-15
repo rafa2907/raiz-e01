@@ -1,0 +1,49 @@
+---
+# Variables de integración del laboratorio completo (make up).
+# scripts/raiz-lab.sh las pasa a los playbooks de Xalapa con XALAPA_VARS_FILE
+# (--extra-vars de control-xalapa.py): DNS base, OIDC y la integración de DKIM.
+
+# --- Integrante D: Portal y Tienda --------------------------------------------
+# Rellenar con lo que entregue D. Vacío = no se publica nada ni se registra el
+# cliente OIDC de ese servicio.
+#   fqdn: nombre por el que lo usan los clientes (portal.litoralcafe.mx,
+#         trazabilidad.<ip-con-guiones>.sslip.io, ...)
+#   ip:   la dirección a la que debe resolver ese nombre DENTRO de raiz-lan.
+#         Solo hace falta si el fqdn cuelga de litoralcafe.mx: BIND lo sirve
+#         en la zona apex privada (horizonte dividido). Con sslip.io u otro
+#         dominio externo se resuelve por fuera y la ip puede quedar vacía.
+raiz_nube_servicios:
+  portal:
+    fqdn: ""
+    ip: ""
+  tienda:
+    fqdn: ""
+    ip: ""
+
+# --- Derivadas (no editar) ---------------------------------------------------
+# Orígenes OIDC de los clientes portal-trazabilidad y tienda (rol identidad).
+idp_portal_origen: >-
+  {{ ('https://' ~ raiz_nube_servicios.portal.fqdn)
+     if raiz_nube_servicios.portal.fqdn else '' }}
+idp_tienda_origen: >-
+  {{ ('https://' ~ raiz_nube_servicios.tienda.fqdn)
+     if raiz_nube_servicios.tienda.fqdn else '' }}
+
+# Registros A de la zona apex privada: solo los nombres bajo dominio_publico
+# con ip declarada, como nombre relativo -> ip (rol dns, publicar-correo.yml).
+raiz_nube_apex: >-
+  {{ raiz_nube_servicios.values() | selectattr('ip')
+     | selectattr('fqdn', 'search',
+                  '[.]' ~ (dominio_publico | regex_escape) ~ '$')
+     | list }}
+dns_correo_publicos_adicionales: >-
+  {{ dict(raiz_nube_apex | map(attribute='fqdn')
+     | map('regex_replace',
+           '[.]' ~ (dominio_publico | regex_escape) ~ '$', '')
+     | zip(raiz_nube_apex | map(attribute='ip'))) }}
+
+# --- Integrantes A y B: DKIM dinámico ---------------------------------------
+# integrar-correo.yml exige confirmar explícitamente la vista privada antes de
+# leer /etc/opendkim/keys/litoralcafe.mx/raiz2026.txt en ben-coa-mail01 y
+# publicar la zona apex (dns_correo_zona_apex: true lo fija esa misma tarea).
+dns_correo_confirmar_horizonte: true

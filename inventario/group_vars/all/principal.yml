@@ -6,7 +6,7 @@ dominio_interno: int.litoralcafe.mx
 ldap_base: "dc=litoralcafe,dc=mx"
 
 redes_internas: [10.10.0.0/16, 10.20.0.0/16]
-lab_prefijo: 24
+lab_prefijo: 16                 # raiz-lan /16 común; bloques /20 por sede
 iface_lan: enp0s8               # 2.º adaptador de la VM (red interna "raiz-lan")
 
 # Plan de direccionamiento: todo host que deba resolverse va aquí.

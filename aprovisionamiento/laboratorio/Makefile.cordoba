@@ -22,9 +22,8 @@
 #   lab-c-bases-obtener   deja las bases en caché (las baja de Drive)
 #   lab-c-bases-verificar sha256 de la caché contra bases.yml
 #
-# Integración con el Makefile raíz (pendiente de acordar con el equipo):
-#   include aprovisionamiento/laboratorio/Makefile.cordoba
-#   up: nube-up lab-c-up
+# Incluido por el Makefile raíz: make up (scripts/raiz-lab.sh) llama a lab-c-up
+# por fases (monitoreo+Huatusco y luego Córdoba) para respetar la RAM.
 # Las variables llevan prefijo LAB_C_ para no chocar con las del raíz.
 SHELL := /usr/bin/env bash
 LAB_C_VM := aprovisionamiento/laboratorio/scripts/vm-lab-c.sh

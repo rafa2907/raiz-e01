@@ -167,32 +167,32 @@ Antes de fusionar:
 - [ ] P3: documentación de C alineada con esta rama.
 - [ ] `lab-c-up` con `changed=0` en la rama de integración.
 
-Con el equipo:
+Con el equipo (estado en `feat/integracion-unificada`):
 
-- [ ] **A:** `principal.yml` usa `lab_prefijo: 24`; los nodos de C usan `/16`
-      (`red-y-vms.yml: lab_network.prefijo`). Alinear `/16` en toda `raiz-lan`.
-- [ ] **A:** reenvío condicional `ad.litoralcafe.mx` → `10.10.49.10` y prueba
-      en ambos sentidos (P7).
-- [ ] **A:** conflicto de puerto: `docs/inventario-xalapa.md` usa NAT `2212`
-      para `hq-xal-ws01`; C usa `127.0.0.1:2212` para `hq-xal-mon01`.
-- [ ] **B:** `configuracion/correo/defaults/main.yml` aún permite `10.10.1.20/32`;
-      la IP real de Zabbix es `10.10.1.12` (B ya la abrió). Probar alerta E2E
-      cuando P1 esté listo.
-- [ ] **D:** `configuracion/portal/templates/portal.env.j2` usa
-      `ZBX_SERVER_HOST` por defecto `10.10.1.20` → `10.10.1.12`. Confirmar IP de
-      `nube-app01` (P6) y ruta WireGuard `10.20.0.0/16` hacia `10.10.1.12`.
-- [ ] **A/B:** agentes en `hq-xal-idp01`, `ben-coa-mail01`, `ben-coa-nas01`
-      (hoy "no disponibles" en Zabbix). El rol `agente_zabbix` sirve tal cual
-      con `raiz_sede` en el grupo.
-- [ ] Documentos compartidos con `10.10.1.20`: `docs/arquitectura.md`,
-      `docs/informe-rendimiento.md`, `docs/guia-equipo-integracion.md`.
-- [ ] `Makefile` raíz: `include aprovisionamiento/laboratorio/Makefile.cordoba`
-      y `up: … lab-c-up` (las variables de C llevan prefijo `LAB_C_`).
-- [ ] `site.yml`: ejecutar `configuracion/laboratorio_c.yml` después de DNS de
-      Xalapa, correo de Coatepec y alineación `/16`, para que el registro y las
-      alertas de Zabbix encuentren todos los nodos.
-- [ ] RAM del anfitrión: las cuatro VMs del laboratorio dejan ~1,4 GB libres y
-      `/home` está al 93 %. Planear en qué máquina corre cada bloque.
+- [x] **A:** `/16` en toda `raiz-lan`: `principal.yml` (`lab_prefijo: 16`),
+      `control-xalapa.py` (`DEFAULT_LAN_PREFIX = 16`), `coatepec_vbox.sh` y
+      `red-y-vms.yml`.
+- [ ] **A:** reenvío `ad.litoralcafe.mx` → `10.10.49.10` y vuelta (P7): el
+      código está en ambos lados; lo prueba `make up` en su verificación final.
+- [x] **Puertos NAT:** `ben-coa-nas01` pasa de 2212 a 2214 (2212 es de
+      `hq-xal-mon01`). `make lab-preflight` rechaza cualquier VM encendida con
+      un puerto del plan que no le corresponde (incluido `hq-xal-ws01`, que
+      `docs/inventario-xalapa.md` documenta en 2212).
+- [x] **`10.10.1.20` → `10.10.1.12`** en correo (`mail_trusted_networks`),
+      portal (`portal.env.j2`, `compose.yaml`, `.env.example`) y documentos
+      vigentes.
+- [ ] **B:** alerta E2E de Zabbix por el relay de Coatepec (P1), en vivo.
+- [ ] **D:** IP de `nube-app01` (P6), ruta WireGuard y FQDN/IP de Portal y
+      Tienda en `configuracion/vars/integracion.yml` (`raiz_nube_servicios`).
+- [ ] **A/B:** agentes en `hq-xal-idp01` (`zabbix_xalapa` de A),
+      `ben-coa-mail01` y `ben-coa-nas01`.
+- [x] `Makefile` raíz: `make up` / `make destroy` → `scripts/raiz-lab.sh`
+      (orden Xalapa → Coatepec → DKIM → Huatusco/monitoreo → Córdoba, con
+      pausas por RAM); la nube queda en `nube-up` / `up-todo`.
+- [x] `site.yml` en el orden acordado, con `laboratorio_c.yml` después de
+      correo y DKIM.
+- [x] Inventario unificado sin `-K`: `integrante_c.yml` + `coatepec_lab.yml`
+      + el inventario privado de Xalapa (`make lab-inventario`).
 
 ## 8. Operación rápida
 

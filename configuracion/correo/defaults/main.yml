@@ -14,12 +14,11 @@ mail_dkim_postfix_milter: "inet:127.0.0.1:8891"
 mail_tls_cert: "/etc/ssl/certs/mail-litoralcafe.crt"
 mail_tls_key: "/etc/ssl/private/mail-litoralcafe.key"
 
-# Redes autorizadas para envío/relay (loopback, Coatepec y nodos candidatos de Zabbix)
+# Redes autorizadas para envío/relay (loopback, Coatepec y nodos Zabbix en hq-xal-mon01)
 mail_trusted_networks:
   - "127.0.0.0/8"
   - "[::1]/128"
   - "10.10.1.12/32"
-  - "10.10.1.20/32"
   - "10.10.17.0/24"
   - "192.168.122.0/24"
 
