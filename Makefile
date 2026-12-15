@@ -10,11 +10,59 @@ PORTAL_DIR := contenedores/portal
 
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
         nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy \
-        up destroy reconstruir up-todo lab-preflight lab-verificar lab-estado \
+        deps deps-verificar up destroy reconstruir up-todo lab-preflight lab-verificar lab-estado \
         lab-reanudar lab-inventario audit-secrets check-all
 
 help: ## Muestra los comandos disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+
+# --- Requisitos del anfitrión (Debian/Ubuntu) ---------------------------------
+# VirtualBox y Ansible no se instalan aquí: dependen del repositorio y versión
+# que use cada persona; deps solo comprueba que estén.
+DEPS_APT := genisoimage xorriso curl gnupg openssh-client openssl coreutils \
+            python3 python3-yaml python3-winrm make git
+DEPS_CMD := VBoxManage ansible ansible-playbook ansible-galaxy ansible-inventory \
+            ansible-vault ansible-doc
+DEPS_REQ := configuracion/requirements.yml
+
+deps: ## Instala paquetes del anfitrión (apt) y colecciones de Ansible para make up
+	@command -v apt-get >/dev/null && command -v dpkg-query >/dev/null || \
+	  { echo "deps: se necesita Debian o Ubuntu (apt-get); instala a mano: $(DEPS_APT)"; exit 1; }
+	@faltan=""; \
+	for p in $(DEPS_APT); do \
+	  dpkg-query -W -f='$${Status}' "$$p" 2>/dev/null | grep -q 'ok installed' || faltan="$$faltan $$p"; \
+	done; \
+	if [ -n "$$faltan" ]; then \
+	  echo "Instalando:$$faltan"; \
+	  SUDO=""; [ "$$(id -u)" -eq 0 ] || SUDO=sudo; \
+	  $$SUDO apt-get update && $$SUDO apt-get install -y $$faltan; \
+	else echo "Paquetes del anfitrión: OK"; fi
+	@$(MAKE) --no-print-directory deps-verificar DEPS_SOLO_HERRAMIENTAS=1
+	@ansible-galaxy collection install -r $(DEPS_REQ)
+	@$(MAKE) --no-print-directory deps-verificar
+
+deps-verificar: ## Comprueba paquetes, VirtualBox, Ansible y colecciones sin instalar nada
+	@error=0; \
+	for p in $(DEPS_APT); do \
+	  dpkg-query -W -f='$${Status}' "$$p" 2>/dev/null | grep -q 'ok installed' || { echo "Falta el paquete $$p (make deps)"; error=1; }; \
+	done; \
+	for c in $(DEPS_CMD); do \
+	  command -v "$$c" >/dev/null || { echo "Falta $$c"; error=1; }; \
+	done; \
+	command -v VBoxManage >/dev/null || echo "  VirtualBox: https://www.virtualbox.org/wiki/Linux_Downloads (paquete virtualbox-7.x)"; \
+	command -v ansible-playbook >/dev/null || echo "  Ansible: sudo apt install ansible-core (>= 2.17) o pipx install ansible-core"; \
+	[ -c /dev/vboxdrv ] || { echo "Falta el módulo vboxdrv: sudo /sbin/vboxconfig y reinicia si lo pide"; error=1; }; \
+	[ "$$(uname -m)" = x86_64 ] || { echo "El laboratorio requiere un anfitrión x86_64"; error=1; }; \
+	if [ -z "$(DEPS_SOLO_HERRAMIENTAS)" ] && command -v ansible-galaxy >/dev/null; then \
+	  instaladas=$$(ansible-galaxy collection list 2>/dev/null); \
+	  for c in $$(sed -n 's/^  - name: //p' $(DEPS_REQ)); do \
+	    grep -q "^$$c " <<<"$$instaladas" || { echo "Falta la colección $$c (make deps)"; error=1; }; \
+	  done; \
+	fi; \
+	ram=$$(awk '/^MemTotal:/ {print int($$2 / 1024)}' /proc/meminfo); \
+	[ "$$ram" -ge 8192 ] || { echo "RAM: $$ram MB; make up necesita al menos 8192 MB"; error=1; }; \
+	if [ "$$error" -ne 0 ]; then exit 1; fi; \
+	echo "Requisitos del anfitrión OK ($$ram MB de RAM, $$(df --output=avail -BG "$$HOME" | tail -1 | tr -d ' ') libres en $$HOME)."
 
 secrets: ## Genera secretos locales idempotentes en .secrets/ (fuera de Git)
 	@$(WITH_TOOLING) python3 scripts/ensure_secrets.py

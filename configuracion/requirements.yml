@@ -1,0 +1,25 @@
+---
+# Colecciones de Ansible de todo el equipo (A, B, C y D). Las instala
+# `make deps`; ansible-galaxy no reinstala las que ya cumplen la versión.
+# aprovisionamiento/laboratorio/requirements.yml (C) es un subconjunto.
+collections:
+  # A: directorio LDAP, certificados y Keycloak en contenedores.
+  - name: community.general
+    version: ">=10.0.0"
+  - name: community.crypto
+    version: ">=2.0.0"
+  - name: community.docker
+    version: ">=3.10.0"
+  - name: ansible.posix
+    version: ">=2.0.0"
+  # C: Zabbix con PostgreSQL y el controlador de dominio Windows.
+  - name: community.zabbix
+    version: ">=4.1.0"
+  - name: community.postgresql
+    version: ">=4.0.0"
+  - name: ansible.windows
+    version: ">=3.0.0"
+  - name: community.windows
+    version: ">=3.0.0"
+  - name: microsoft.ad
+    version: ">=1.9.0"

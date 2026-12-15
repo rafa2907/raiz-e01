@@ -136,11 +136,11 @@ ssh_xalapa() { ./aprovisionamiento/lab/xalapa-vm.sh ssh "$@"; }
 preflight() {
   local faltan="" c vm u propia puerto linea propietario nombre
   log "Preflight (sin tocar VMs)"
-  for c in VBoxManage ansible ansible-playbook ansible-inventory python3 genisoimage curl \
+  for c in VBoxManage ansible ansible-playbook ansible-inventory python3 genisoimage xorriso curl \
            ssh ssh-keyscan gpg; do
     command -v "$c" >/dev/null || faltan="$faltan $c"
   done
-  [[ -z "$faltan" ]] || error "Faltan herramientas:$faltan"
+  [[ -z "$faltan" ]] || error "Faltan herramientas:$faltan (make deps)"
 
   # 1. La hq-xal-idp01 debe ser la del ciclo de A (manifiesto), no una manual.
   u=$(uuid_vm hq-xal-idp01)
