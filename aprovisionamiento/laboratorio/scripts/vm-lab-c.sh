@@ -440,7 +440,7 @@ instalar_iso() {
 verificar_guest() {
   local salida
   if es_windows; then
-    salida=$(winrm_ps '$env:COMPUTERNAME; (Get-CimInstance Win32_OperatingSystem).Caption; (Get-Item WSMan:\localhost\Service\AllowUnencrypted).Value; (Get-Item WSMan:\localhost\Service\Auth\Basic).Value; (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon").AutoAdminLogon') ||
+    salida=$(winrm_ps '$env:COMPUTERNAME; (Get-CimInstance Win32_OperatingSystem).Caption; (Get-Item WSMan:\localhost\Service\AllowUnencrypted).Value; (Get-Item WSMan:\localhost\Service\Auth\Basic).Value; (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon").AutoAdminLogon; Get-NetIPAddress -InterfaceAlias raiz-lan -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength)" }') ||
       error "WinRM no responde en $VM_NOMBRE."
     log "Comprobación en $VM_NOMBRE (WinRM, NTLM):"
     sed 's/^/    /' <<<"$salida"
@@ -448,6 +448,12 @@ verificar_guest() {
     [[ "$(sed -n 3p <<<"$salida" | tr -d '\r')" == false ]] || error "WinRM acepta tráfico sin cifrar."
     [[ "$(sed -n 4p <<<"$salida" | tr -d '\r')" == false ]] || error "WinRM acepta Basic."
     [[ "$(sed -n 5p <<<"$salida" | tr -d '\r')" == 0 ]] || error "El inicio de sesión automático sigue activo."
+    if [[ "$VM_TIPO" == vm ]]; then
+      [[ "$(sed -n 1p <<<"$salida" | tr -d '\r')" == "${VM_HOSTNAME^^}" ]] || error "Nombre inesperado (se esperaba ${VM_HOSTNAME^^})."
+      if [[ -n "$VM_IP" ]]; then
+        tr -d '\r' <<<"$salida" | grep -Fxq "$VM_IP/$VM_PREFIJO" || error "La IP de raiz-lan no es $VM_IP/$VM_PREFIJO."
+      fi
+    fi
     log "$VM_NOMBRE OK: WinRM con NTLM, sin Basic ni tráfico sin cifrar, sin inicio automático."
     return
   fi
@@ -508,6 +514,40 @@ base_compatible() {  # usa B_* de obtener_base
   fi
 }
 
+# La copia de la base de Windows recibe nombre e IP del plan y se reinicia.
+# Va antes de cualquier rol: un controlador de dominio no se renombra.
+# Los adaptadores se reconocen por MAC y quedan como "nat" y "raiz-lan".
+identidad_windows() {
+  local objetivo=${VM_HOSTNAME^^} limite
+  log "Aplicando identidad propia de $VM_NOMBRE ($VM_HOSTNAME, $VM_IP/$VM_PREFIJO)..."
+  winrm_ps "\$ErrorActionPreference = 'Stop'
+function Por-Mac(\$m) { Get-NetAdapter | Where-Object { (\$_.MacAddress -replace '-', '') -eq \$m } }
+\$nat = Por-Mac '$VM_MAC_NAT'; \$lan = Por-Mac '$VM_MAC_LAN'
+if (-not \$nat -or -not \$lan) { throw 'No se encontraron los adaptadores por MAC.' }
+if (\$nat.Name -ne 'nat') { Rename-NetAdapter -Name \$nat.Name -NewName 'nat' }
+if (\$lan.Name -ne 'raiz-lan') { Rename-NetAdapter -Name \$lan.Name -NewName 'raiz-lan' }
+Set-NetIPInterface -InterfaceAlias 'raiz-lan' -AddressFamily IPv4 -Dhcp Disabled
+Get-NetIPAddress -InterfaceAlias 'raiz-lan' -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+  Where-Object { \$_.IPAddress -ne '$VM_IP' } | Remove-NetIPAddress -Confirm:\$false
+if (-not (Get-NetIPAddress -InterfaceAlias 'raiz-lan' -IPAddress '$VM_IP' -ErrorAction SilentlyContinue)) {
+  New-NetIPAddress -InterfaceAlias 'raiz-lan' -IPAddress '$VM_IP' -PrefixLength $VM_PREFIJO | Out-Null
+}
+if (\$env:COMPUTERNAME -ne '$objetivo') {
+  Rename-Computer -NewName '$VM_HOSTNAME' -Force -WarningAction SilentlyContinue
+}
+shutdown.exe /r /t 5 /f /d p:4:1 | Out-Null" >/dev/null ||
+    error "No se pudo aplicar la identidad de $VM_NOMBRE por WinRM."
+  # Se espera el nombre nuevo: el viejo responde hasta que el reinicio empieza.
+  limite=$((SECONDS + VM_ESPERA_MIN * 60))
+  log "Esperando a que $VM_NOMBRE reinicie como $objetivo..."
+  sleep 30
+  until [[ "$(winrm_ps '$env:COMPUTERNAME' 2>/dev/null | tr -d '\r\n')" == "$objetivo" ]]; do
+    (( SECONDS < limite )) || error "$VM_NOMBRE no volvió como $objetivo."
+    sleep 10
+  done
+  log "$VM_NOMBRE con identidad propia."
+}
+
 restaurar() {
   local base=$VM_BASE b64 ova cfg
   comprobar_recursos
@@ -527,6 +567,7 @@ restaurar() {
   VBoxManage startvm "$VM_NOMBRE" --type headless >/dev/null
   if es_windows; then
     esperar_acceso "WinRM en 127.0.0.1:$VM_WINRM"
+    identidad_windows
     return
   fi
   # Primera conexión: huella de la base. Luego la copia recibe su identidad
@@ -567,6 +608,7 @@ cmd_crear() {
     else
       log "$vm: sin base utilizable, instalación desde ISO."
       instalar_iso
+      if es_windows; then identidad_windows; fi
     fi
     limpiar_tmp
     RECIEN=""
