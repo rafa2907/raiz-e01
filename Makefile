@@ -116,8 +116,8 @@ up: ## Levanta y verifica TODO el laboratorio local: Xalapa -> Coatepec -> DKIM 
 destroy: ## Borra el laboratorio local de A, B y C (CONFIRMAR_BORRADO_VM=SI); no toca Azure
 	@$(RAIZ_LAB) destroy
 
-reconstruir: ## destroy + up: prueba desde cero (CONFIRMAR_BORRADO_VM=SI)
-	@$(RAIZ_LAB) destroy && $(RAIZ_LAB) up
+reconstruir: ## preflight, destroy y up: prueba desde cero (CONFIRMAR_BORRADO_VM=SI)
+	@$(RAIZ_LAB) preflight && $(RAIZ_LAB) destroy && $(RAIZ_LAB) up
 
 lab-preflight: ## Comprobaciones previas a make up sin tocar VMs
 	@$(RAIZ_LAB) preflight
