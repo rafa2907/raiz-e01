@@ -1,7 +1,8 @@
 ---
 # Nombre e IP fija del plan 10.10.0.0/16 en la red interna (raiz-lan) de
-# los nodos Linux del Integrante C. Deja lo mismo que el script de arranque
-# de la instalación, así que en una VM recién creada no hay cambios.
+# los nodos Linux del Integrante C, y hora por NTP. La red deja lo mismo que
+# el script de arranque de la instalación (sin cambios en una VM recién
+# creada); la hora instala y activa systemd-timesyncd.
 # Requisito de Ansible: sin python3-apt el módulo apt no puede simular en
 # --check. Se instala también en modo check (solo este paquete, solo si falta).
 - name: Red | requisito de Ansible (python3-apt)
@@ -58,3 +59,29 @@
   changed_when: false
   failed_when: >-
     (red_lab_c_vm.ip ~ '/' ~ red_lab_c_prefijo) not in red_lab_c_ip.stdout
+
+# Hora: sin NTP el reloj de una VM restaurada o pausada se queda atrás y
+# Zabbix marca "System time is out of sync". Sale por el NAT de VirtualBox
+# a los servidores por defecto de Debian (pool.ntp.org).
+- name: Hora | instalar systemd-timesyncd
+  ansible.builtin.apt:
+    name: systemd-timesyncd
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Hora | systemd-timesyncd activo y habilitado
+  ansible.builtin.service:
+    name: systemd-timesyncd
+    state: started
+    enabled: true
+
+- name: Hora | el reloj quedó sincronizado
+  ansible.builtin.command: timedatectl show -p NTPSynchronized --value
+  register: red_lab_c_ntp
+  changed_when: false
+  until: red_lab_c_ntp.stdout == 'yes'
+  retries: 12
+  delay: 5
+  when: not ansible_check_mode

@@ -55,6 +55,7 @@ lab_bases:
       - apache2
       - libapache2-mod-php
       - php-pgsql
+      - systemd-timesyncd
 
   - name: raiz-base-ws2025
     # NetBIOS admite 15 caracteres como máximo.
