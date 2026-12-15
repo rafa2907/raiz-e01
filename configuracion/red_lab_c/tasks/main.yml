@@ -3,6 +3,26 @@
 # los nodos Linux del Integrante C, y hora por NTP. La red deja lo mismo que
 # el script de arranque de la instalación (sin cambios en una VM recién
 # creada); la hora instala y activa systemd-timesyncd.
+# Hora antes que nada: una VM reanudada desde savestate (make up pausa por
+# RAM) vuelve con el reloj de cuando se pausó, y apt rechaza las firmas de
+# Debian ("created after the --not-after date"). timesyncd tarda en notarlo
+# porque su estado previo dice "sincronizado". Si el desfase con el
+# controlador supera red_lab_c_desfase_max, se ajusta de golpe y NTP afina.
+- name: Hora | desfase del reloj respecto al controlador
+  ansible.builtin.command: date -u +%s
+  register: red_lab_c_reloj
+  changed_when: false
+  check_mode: false
+
+- name: Hora | ajustar el reloj desde el controlador (VM reanudada o desfasada)
+  ansible.builtin.command: >-
+    date -u -s "@{{ lookup('ansible.builtin.pipe', 'date -u +%s') }}"
+  when: >-
+    ((red_lab_c_reloj.stdout | int)
+     - (lookup('ansible.builtin.pipe', 'date -u +%s') | int)) | abs
+    > red_lab_c_desfase_max
+  changed_when: true
+
 # Requisito de Ansible: sin python3-apt el módulo apt no puede simular en
 # --check. Se instala también en modo check (solo este paquete, solo si falta).
 - name: Red | requisito de Ansible (python3-apt)

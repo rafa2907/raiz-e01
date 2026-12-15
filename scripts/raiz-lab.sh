@@ -103,6 +103,38 @@ asegurar_ram() {
   done
 }
 
+# Una VM reanudada desde savestate vuelve con el reloj de cuando se pausó;
+# con horas de atraso apt rechaza las firmas de Debian y Kerberos falla. Se
+# ajusta con la hora del anfitrión en cuanto responde (NTP afina después).
+# Los roles de C repiten la comprobación por si se reanudan a mano.
+ajustar_hora() {
+  local vm=$1 i epoch linux windows
+  # Solo si el desfase supera 60 s (el anfitrión puede no estar en NTP);
+  # después NTP afina con la hora real.
+  linux='d=$(( $(date -u +%s) - __EPOCH__ )); if [ "${d#-}" -gt 60 ]; then date -u -s "@__EPOCH__" >/dev/null;
+    systemctl restart systemd-timesyncd 2>/dev/null || systemctl restart chrony 2>/dev/null; echo ajustada;
+    else echo bien; fi'
+  windows='$d = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - __EPOCH__; if ([math]::Abs($d) -gt 60) {
+    Set-Date -Date ([DateTimeOffset]::FromUnixTimeSeconds(__EPOCH__).LocalDateTime) | Out-Null;
+    w32tm /resync /nowait | Out-Null; "ajustada" } else { "bien" }'
+  for i in $(seq 1 20); do
+    epoch=$(date -u +%s)
+    case "$vm" in
+      hq-xal-idp01)
+        ssh_xalapa sudo -n sh -c "${linux//__EPOCH__/$epoch}" >/dev/null 2>&1 && break ;;
+      ben-coa-*)
+        ansible -i "$INV_COA" "$vm" -b -m ansible.builtin.shell -a "${linux//__EPOCH__/$epoch}" >/dev/null 2>&1 && break ;;
+      ben-cor-dc01)
+        ansible -i "$INV_C" "$vm" -m ansible.windows.win_shell -a "${windows//__EPOCH__/$epoch}" >/dev/null 2>&1 && break ;;
+      *)
+        ansible -i "$INV_C" "$vm" -b -m ansible.builtin.shell -a "${linux//__EPOCH__/$epoch}" >/dev/null 2>&1 && break ;;
+    esac
+    sleep 3
+  done
+  if ((i < 20)); then echo "  hora de $vm revisada tras reanudarla (se ajusta si difería > 60 s)"; else
+    aviso "No pude revisar la hora de $vm tras reanudarla; NTP la corregirá más tarde."; fi
+}
+
 # preparar vm...: libera RAM para las VMs indicadas que no corren y enciende
 # las que ya existen; las que no existen las crea el script de su sede.
 preparar() {
@@ -111,8 +143,11 @@ preparar() {
   ((necesita == 0)) || asegurar_ram "$necesita" "$@" hq-xal-mon01
   for vm in "$@"; do
     if existe "$vm" && ! corre "$vm"; then
-      log "Encendiendo $vm ($(estado "$vm"))..."
+      local antes
+      antes=$(estado "$vm")
+      log "Encendiendo $vm ($antes)..."
       VBoxManage startvm "$vm" --type headless >/dev/null
+      [[ "$antes" != saved ]] || ajustar_hora "$vm"
     fi
     quitar_pausa "$vm"
   done
@@ -313,6 +348,7 @@ cmd_reanudar() {
     if (($(ram_libre) >= $(ram_vm "$vm") + MARGEN_MB)); then
       log "Reanudando $vm..."
       VBoxManage startvm "$vm" --type headless >/dev/null
+      ajustar_hora "$vm"
       quitar_pausa "$vm"
     else
       aviso "Sin RAM para reanudar $vm ($(ram_vm "$vm") MB + margen); sigue pausada."

@@ -2,6 +2,31 @@
 # Red y hora de los nodos Windows del Integrante C. La IP y el nombre de los
 # adaptadores ya los deja vm-lab-c.sh al restaurar (identidad_windows): aquí
 # se comprueban y se corrigen si hiciera falta, sin cambios en una VM nueva.
+# Hora antes que nada: tras un savestate (make up pausa por RAM) Windows
+# vuelve con el reloj de la pausa; w32time tarda en corregirlo y Kerberos
+# deja de funcionar con más de 5 min. Si el desfase con el controlador supera
+# red_win_desfase_max, se ajusta de golpe y w32time afina.
+- name: Hora | desfase del reloj respecto al controlador
+  ansible.windows.win_powershell:
+    script: '[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()'
+  register: red_win_reloj
+  changed_when: false
+  check_mode: false
+
+- name: Hora | ajustar el reloj desde el controlador (VM reanudada o desfasada)
+  ansible.windows.win_powershell:
+    script: |
+      param([long]$Epoch)
+      $hora = [DateTimeOffset]::FromUnixTimeSeconds($Epoch).LocalDateTime
+      Set-Date -Date $hora | Out-Null
+      w32tm /resync /nowait | Out-Null
+    parameters:
+      Epoch: "{{ lookup('ansible.builtin.pipe', 'date -u +%s') | int }}"
+  when: >-
+    ((red_win_reloj.output[0] | int)
+     - (lookup('ansible.builtin.pipe', 'date -u +%s') | int)) | abs
+    > red_win_desfase_max
+
 - name: Red | leer la definición de VMs del Integrante C
   ansible.builtin.include_vars:
     file: "{{ red_win_def }}"
