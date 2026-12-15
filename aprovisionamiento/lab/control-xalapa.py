@@ -27,6 +27,8 @@ DISK = INSTANCE / "debian.vdi"
 SEED = INSTANCE / "cidata.iso"
 PORT = 2211
 NETWORK = "raiz-lan"
+LAN_IP = "10.10.1.11"
+DEFAULT_LAN_PREFIX = 24
 PROJECT_PEERS = {"hq-xal-mon01", "ben-coa-mail01", "ben-coa-nas01",
                  "ben-cor-dc01", "ben-hua-srv01", "nube-app01"}
 BUILD = "20261209-2687"
@@ -192,6 +194,17 @@ def mac_addresses(record):
     return [f"02{address_bits}{index:02x}" for index in (1, 2)]
 
 
+def lan_prefix(record=None):
+    stored = DEFAULT_LAN_PREFIX if record is None else record.get("lan_prefix", DEFAULT_LAN_PREFIX)
+    value = os.environ.get("XALAPA_PREFIJO_LAN", str(stored))
+    if value not in {"16", "24"}:
+        raise RuntimeError("XALAPA_PREFIJO_LAN admite 16 o 24")
+    prefix = int(value)
+    if record is not None and prefix != stored:
+        raise RuntimeError("El prefijo solicitado difiere del registrado. Usa el prefijo original o una VM propia nueva.")
+    return prefix
+
+
 def build_seed(record):
     key = INSTANCE / "ansible_ed25519"
     if not key.exists():
@@ -219,7 +232,7 @@ def build_seed(record):
             "ethernets": {
                 "raiznat": {"match": {"macaddress": wan}, "set-name": "raiznat", "dhcp4": True},
                 "raizlan": {"match": {"macaddress": lan}, "set-name": "raizlan",
-                            "addresses": ["10.10.1.11/24"], "optional": True},
+                            "addresses": [f"{LAN_IP}/{lan_prefix(record)}"], "optional": True},
             },
         }
         (source / "network-config").write_text(json.dumps(network_data) + "\n")
@@ -293,9 +306,11 @@ def create_vm():
         assert_network_available(None)
         private_directory(INSTANCE)
         record = {"project": "raiz-e01/xalapa/v1", "vm": str(uuid.uuid4()),
-                  "disk": str(uuid.uuid4()), "seed": None, "configured": False}
+                  "disk": str(uuid.uuid4()), "seed": None, "configured": False,
+                  "lan_prefix": lan_prefix()}
         save_manifest(record)
 
+    lan_prefix(record)
     info = owned_machine(record)
     if not record["configured"]:
         assert_network_available(record["vm"])
@@ -361,7 +376,8 @@ def inventory_write(directory, private):
         shutil.copyfile(ROOT / "inventario/group_vars/all" / name, variables / name)
     inventory = directory / "hosts.yml"
     hostvars = {"ansible_host": "127.0.0.1", "ansible_port": PORT, "ansible_user": "ansible",
-                "iface_lan": "raizlan", "xal_red_cloud_init": True}
+                "iface_lan": "raizlan", "xal_red_cloud_init": True,
+                "lab_prefijo": lan_prefix(read_manifest() if private else None)}
     if private:
         hostvars["ansible_ssh_common_args"] = shlex.join(ssh_options())
     inventory.write_text(json.dumps({"all": {"children": {"xalapa": {"hosts": {VM: hostvars}}}}}))
@@ -379,7 +395,13 @@ def playbook(name, *args):
     variables = os.environ.get("XALAPA_VARS_FILE")
     if variables:
         args = ("--extra-vars", f"@{Path(variables).expanduser().resolve(strict=True)}", *args)
-    run("ansible-playbook", "-i", inventory, "--vault-password-file", INSTANCE / "vault-pass",
+    inventories = ("-i", inventory)
+    if name == "dns-correo-xalapa":
+        coatepec = os.environ.get("XALAPA_COATEPEC_INVENTARIO")
+        if not coatepec:
+            raise RuntimeError("Indica el inventario autorizado en XALAPA_COATEPEC_INVENTARIO")
+        inventories = ("-i", Path(coatepec).expanduser().resolve(strict=True), *inventories)
+    run("ansible-playbook", *inventories, "--vault-password-file", INSTANCE / "vault-pass",
         f"configuracion/{name}.yml", "--limit", VM, *args, env=ansible_environment())
 
 
@@ -449,7 +471,7 @@ def review():
         actual = json.loads(output("ansible-inventory", "-i", inventory, "--list"))
         if set(actual["_meta"]["hostvars"]) != {VM}:
             raise RuntimeError("El inventario efectivo tiene hosts ajenos")
-        for file in ("xalapa", "validar-xalapa", "destruir-idp"):
+        for file in ("xalapa", "validar-xalapa", "destruir-idp", "dns-correo-xalapa"):
             run("ansible-playbook", "-i", inventory, "--syntax-check",
                 f"configuracion/{file}.yml", env=environment)
         run("ansible-inventory", "-i", inventory, "--graph", env=environment)
@@ -537,6 +559,11 @@ def main():
             if not record or owned_machine(record).get("VMState") != '"running"':
                 raise RuntimeError("Primero crea una VM propia con make vm")
             configure(apply=action == "xalapa")
+        elif action == "dns-correo":
+            record = read_manifest()
+            if not record or owned_machine(record).get("VMState") != '"running"':
+                raise RuntimeError("Primero inicia y configura la VM propia de Xalapa")
+            playbook("dns-correo-xalapa")
         elif action == "crear":
             try:
                 require_tools()
@@ -577,7 +604,7 @@ def main():
             else:
                 ssh()
         else:
-            raise RuntimeError("Usa crear, validar, destruir, estado, requisitos, revisar, recuperar o ssh")
+            raise RuntimeError("Usa crear, validar, destruir, estado, requisitos, revisar, recuperar, dns-correo o ssh")
     return 0
 
 

@@ -1,0 +1,57 @@
+- name: Correo | validar fuente y habilitación del horizonte privado
+  ansible.builtin.assert:
+    that:
+      - dns_correo_confirmar_horizonte | bool
+      - dns_correo_origen_dkim in hostvars
+      - dns_correo_dkim_selector is match('^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$')
+      - dominio_publico is match('^[a-zA-Z0-9-]+([.][a-zA-Z0-9-]+)+$')
+      - dns_correo_archivo_dkim == '/etc/opendkim/keys/' ~ dominio_publico ~ '/' ~ dns_correo_dkim_selector ~ '.txt'
+    fail_msg: Confirma la vista privada e incluye a ben-coa-mail01 en el inventario autorizado.
+
+- name: Correo | comprobar que el TXT público es un archivo regular
+  ansible.builtin.stat:
+    path: "{{ dns_correo_archivo_dkim }}"
+    follow: false
+  delegate_to: "{{ dns_correo_origen_dkim }}"
+  register: correo_dkim_archivo
+  failed_when: not correo_dkim_archivo.stat.isreg | default(false)
+
+- name: Correo | leer solo el TXT público de OpenDKIM
+  ansible.builtin.slurp:
+    src: "{{ dns_correo_archivo_dkim }}"
+  delegate_to: "{{ dns_correo_origen_dkim }}"
+  register: correo_dkim_txt
+  no_log: true
+
+- name: Correo | extraer el valor p= del selector solicitado
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - "{{ lookup('ansible.builtin.file', role_path ~ '/files/extraer-dkim.py') }}"
+      - "{{ dns_correo_dkim_selector }}"
+      - "{{ dominio_publico }}"
+    stdin: "{{ correo_dkim_txt.content | b64decode }}"
+  delegate_to: localhost
+  become: false
+  register: correo_dkim_clave
+  changed_when: false
+  check_mode: false
+
+- name: Correo | publicar y comprobar los registros recibidos
+  vars:
+    dns_correo_zona_apex: true
+    dns_correo_dkim_publica: "{{ correo_dkim_clave.stdout }}"
+  block:
+    - name: Correo | comprobar que los parámetros efectivos vienen de la integración
+      ansible.builtin.assert:
+        that:
+          - dns_correo_zona_apex | default(false, true) | bool
+          - dns_correo_dkim_publica == correo_dkim_clave.stdout
+
+    - name: Correo | aplicar la zona
+      ansible.builtin.include_tasks: publicar-correo.yml
+
+    - name: Correo | validar los registros publicados
+      ansible.builtin.include_tasks: validar.yml
+      when: not ansible_check_mode

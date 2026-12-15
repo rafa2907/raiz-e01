@@ -5,14 +5,20 @@ dns_ns: "hq-xal-ns01.{{ dominio_interno }}"
 dns_internos_de_publicos:
   - {nombre: "sso.{{ dominio_publico }}", ip: "{{ ip_idp }}"}
   - {nombre: "{{ dns_correo_host }}", ip: "{{ dns_correo_ip }}"}
-# Zonas delegadas a otro servidor (Active Directory de Córdoba).
-dns_reenvio_condicional:
+# Los stubs más específicos delegan aunque Xalapa sirva autoritativamente el padre.
+dns_reenvio_condicional: []
+dns_zonas_ad:
+  - {zona: "cor.{{ dominio_interno }}", destinos: ["{{ nodos['ben-cor-dc01'].ip }}"]}
   - {zona: "ad.{{ dominio_publico }}", destinos: ["{{ nodos['ben-cor-dc01'].ip }}"]}
 # Una zona inversa por subred /24.
 dns_inversas: "{{ nodos.values() | map(attribute='ip') | map('regex_replace', '^(\\d+)\\.(\\d+)\\.(\\d+)\\.\\d+$', '\\3.\\2.\\1') | unique | sort }}"
 
 # la zona apex privada requiere un inventario explícito de los nombres públicos que deba resolver.
-dns_correo_zona_apex: false
+# null conserva la publicación previa, true aplica la zona y false la retira.
+dns_correo_zona_apex: null
+dns_correo_confirmar_horizonte: false
+dns_correo_origen_dkim: ben-coa-mail01
+dns_correo_archivo_dkim: "/etc/opendkim/keys/{{ dominio_publico }}/{{ dns_correo_dkim_selector }}.txt"
 dns_correo_publicos_adicionales: {}
 dns_correo_host: "mail.{{ dominio_publico }}"
 dns_correo_ip: "{{ nodos['ben-coa-mail01'].ip }}"

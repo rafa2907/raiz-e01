@@ -47,43 +47,36 @@
   loop: "{{ dns_internos_de_publicos }}"
   notify: Recargar BIND
 
-- name: DNS | validar datos públicos de DKIM
-  ansible.builtin.assert:
-    that:
-      - dns_correo_dkim_selector is match('^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$')
-      - not dns_correo_dkim_publica or dns_correo_dkim_publica is match('^[A-Za-z0-9+/]+={0,2}$')
-    quiet: true
-  when: dns_correo_zona_apex | bool
-  no_log: true
+- name: DNS | comprobar si el include de correo ya está inicializado
+  ansible.builtin.stat:
+    path: /etc/bind/raiz-correo.conf
+  register: dns_correo_include
 
-- name: DNS | comprobar que DKIM contiene una clave pública RSA
-  ansible.builtin.command:
-    argv:
-      - python3
-      - -c
-      - |
-        import base64
-        import subprocess
-        import sys
+- name: DNS | inicializar el include y conservar una declaración de correo anterior
+  when: not dns_correo_include.stat.exists
+  block:
+    - name: DNS | leer la declaración anterior
+      ansible.builtin.slurp:
+        src: /etc/bind/named.conf.local
+      register: dns_declaracion_anterior
 
-        clave_publica = base64.b64decode(sys.stdin.read().strip(), validate=True)
-        subprocess.run(["openssl", "rsa", "-pubin", "-inform", "DER", "-noout"],
-                       input=clave_publica, check=True)
-    stdin: "{{ dns_correo_dkim_publica }}"
-  changed_when: false
-  no_log: true
-  when: dns_correo_zona_apex | bool and dns_correo_dkim_publica | length > 0
+    - name: DNS | inicializar el include de correo
+      ansible.builtin.copy:
+        content: "{{ (dns_correo_declaracion ~ '\n') if dns_correo_declaracion in dns_lineas_anteriores else '' }}"
+        dest: /etc/bind/raiz-correo.conf
+        owner: root
+        group: bind
+        mode: "0644"
+        force: false
+      vars:
+        dns_correo_declaracion: 'zone "{{ dominio_publico }}" { type primary; file "/etc/bind/db.{{ dominio_publico }}"; };'
+        dns_lineas_anteriores: "{{ (dns_declaracion_anterior.content | b64decode).splitlines() }}"
 
-- name: DNS | zona interna de correo
-  ansible.builtin.template:
-    src: zona-correo.j2
-    dest: "/etc/bind/db.{{ dominio_publico }}"
-    owner: root
-    group: bind
-    mode: "0644"
-    validate: "named-checkzone {{ dominio_publico }} %s"
-  when: dns_correo_zona_apex | bool
-  notify: Recargar BIND
+- name: DNS | aplicar la configuración explícita de correo
+  ansible.builtin.include_tasks: publicar-correo.yml
+  when: dns_correo_zona_apex is not none
+  vars:
+    dns_correo_recargar_ahora: false
 
 - name: DNS | declaración de zonas
   ansible.builtin.template:

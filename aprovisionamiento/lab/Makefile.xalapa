@@ -28,3 +28,8 @@ xalapa-destroy:
 	@$(XALAPA_CONTROL) destruir
 
 .PHONY: xalapa-up xalapa-destroy
+
+xalapa-dns-correo:
+	@$(XALAPA_CONTROL) dns-correo
+
+.PHONY: xalapa-dns-correo

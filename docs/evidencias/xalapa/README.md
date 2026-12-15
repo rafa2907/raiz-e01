@@ -38,3 +38,9 @@ El [informe técnico](../../Informe-tecnico-evidencias-Xalapa.docx) contiene las
 | Limpiar | `make xalapa-destroy CONFIRMAR_BORRADO_VM=SI` retiró VM, VDI e ISO propios. `make estado SEDE=xalapa` devolvió «Sin recursos de Xalapa registrados». Los UUID de las tres VMs personales coincidieron. |
 
 La prueba se ejecutó dentro del Acer, sin un servidor Zabbix disponible, sin la clave DKIM de B y sin recursos nuevos de Azure. Véanse los [resultados y dependencias](../../estado-xalapa.md#integración-revisada-el-14-de-diciembre-de-2026).
+
+## Seguimiento de integración de correo
+
+[Captura del ensayo aislado de DKIM y del horizonte dividido](20-integracion-dkim.png). Se usaron OpenDKIM 2048 bits con claves desechables y dos instancias locales de BIND, una para simular las respuestas autoritativas de AD. Se comprobó MX, SPF, DMARC, la igualdad exacta de `p=`, la recarga tras la rotación y la repetición con `changed=0`. También se verificaron la migración de la declaración anterior al include, la conservación del apex después de DNS base y la resolución de LDAP, SSO, Portal, Tienda y el SRV de ensayo. SSO apunta a loopback únicamente en esta prueba.
+
+Se extrajo el archivo NoCloud de dos ISOs de prueba y se comprobó `10.10.1.11/24` y `10.10.1.11/16`. También se verificó el rechazo de un cambio de máscara en el registro de una VM existente. No hubo VM de Coatepec disponible para probar conectividad ni una entrega SMTP firmada. Las tres VMs personales conservaron el inventario inicial.

@@ -15,8 +15,8 @@
     argv: "{{ ['dig', '+short', '@' ~ ip_idp] + item.consulta }}"
   register: v_correo_apex
   changed_when: false
-  failed_when: item.esperado not in (v_correo_apex.stdout | replace('" "', '') | replace('"', ''))
-  when: dns_correo_zona_apex | bool and item.activo | default(true)
+  failed_when: item.esperado not in (v_correo_apex.stdout | replace('" "', '') | replace('"', '')).splitlines()
+  when: dns_correo_zona_apex | default(false, true) | bool
   loop:
     - consulta: ["{{ dominio_publico }}", MX]
       esperado: "10 {{ dns_correo_host }}."
@@ -24,9 +24,6 @@
       esperado: "v=spf1 mx a ip4:{{ dns_correo_ip }} -all"
     - consulta: ["_dmarc.{{ dominio_publico }}", TXT]
       esperado: "v=DMARC1; p={{ dns_correo_dmarc_politica }}; adkim=r; aspf=r; rua={{ dns_correo_dmarc_rua }}"
-    - consulta: ["{{ dns_correo_dkim_selector }}._domainkey.{{ dominio_publico }}", TXT]
-      esperado: "p={{ dns_correo_dkim_publica }}"
-      activo: "{{ dns_correo_dkim_publica | length > 0 }}"
   loop_control:
     label: "{{ item.consulta | join(' ') }}"
 
@@ -36,5 +33,15 @@
   register: v_correo_adicional
   changed_when: false
   failed_when: v_correo_adicional.stdout | trim != item.value
-  when: dns_correo_zona_apex | bool
+  when: dns_correo_zona_apex | default(false, true) | bool
   loop: "{{ dns_correo_publicos_adicionales | dict2items }}"
+
+- name: DNS | cotejar exactamente p= en el TXT publicado
+  ansible.builtin.command:
+    argv: [dig, +short, "@{{ ip_idp }}", "{{ dns_correo_dkim_selector }}._domainkey.{{ dominio_publico }}", TXT]
+  register: v_dns_dkim
+  changed_when: false
+  failed_when: >-
+    (v_dns_dkim.stdout | replace('"', '') | regex_replace('\s+', '') | regex_findall('(?:^|;)\s*p=([A-Za-z0-9+/=]+)\s*(?:;|$)'))
+    != [dns_correo_dkim_publica]
+  when: dns_correo_zona_apex | default(false, true) | bool and dns_correo_dkim_publica | length > 0
