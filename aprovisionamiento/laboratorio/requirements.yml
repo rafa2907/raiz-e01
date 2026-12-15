@@ -1,0 +1,15 @@
+---
+# Colecciones de Ansible del laboratorio del Integrante C.
+# Las instala `make -f aprovisionamiento/laboratorio/Makefile.cordoba
+# lab-c-requisitos` solo si faltan.
+collections:
+  - name: community.zabbix
+    version: ">=4.1.0"
+  - name: community.postgresql
+    version: ">=4.0.0"
+  - name: community.general
+    version: ">=10.0.0"
+  - name: ansible.posix
+    version: ">=2.0.0"
+  - name: ansible.windows
+    version: ">=3.0.0"

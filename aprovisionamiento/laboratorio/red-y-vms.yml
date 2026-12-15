@@ -1,9 +1,10 @@
 ---
 # Fuente única de las VMs del Integrante C (Córdoba / Huatusco / monitoreo).
-# La lee aprovisionamiento/laboratorio/scripts/vm-lab-c.sh (creación en
+# La lee aprovisionamiento/laboratorio/scripts/vm-lab-c.sh (bases y VMs en
 # VirtualBox), scripts/generar-secretos-lab-c.sh (llaves de host) y el rol
 # configuracion/red_lab_c (IP fija). Las IPs deben coincidir con `nodos` en
 # inventario/group_vars/all/principal.yml; vm-lab-c.sh lo comprueba.
+# Los sha256 e IDs de Drive de las bases exportadas viven en bases.yml.
 lab_network:
   # Red interna de VirtualBox compartida con Xalapa (hq-xal-idp01).
   intnet: raiz-lan
@@ -23,10 +24,58 @@ lab_defaults:
   nic_tipo: 82540EM
   # Margen de RAM libre del anfitrión que debe quedar tras encender la VM.
   margen_ram_mb: 1024
+  # Cuenta integrada de administración en la ISO es-ES de Windows.
+  windows_admin: Administrador
+  # Caché local de bases (.ova.gpg); se puede cambiar con RAIZ_C_BASES_DIR.
+  cache_bases: ~/.cache/raiz-lab-c/bases
+
+# Bases limpias: se construyen desde ISO (vm-lab-c.sh base-construir), se
+# exportan cifradas a la caché y de ellas se restauran las VMs en minutos.
+# El reenvío y las MAC solo se usan mientras se construye la base.
+lab_bases:
+  - name: raiz-base-debian13
+    os: debian-13
+    ostype: Debian13_64
+    iso: debian-13*-amd64-netinst.iso
+    mac_nat: 0800270A0F01
+    mac_lan: 0800270B0F01
+    vcpu: 2
+    ram_mb: 2048
+    disk_gb: 20
+    reenvios:
+      - {nombre: ssh, host: 2299, guest: 22}
+    # Se descargan (no se instalan) para que el primer Ansible no dependa
+    # del mirror: es lo que más pesaba en el RTO.
+    precarga:
+      - postgresql
+      - python3-psycopg2
+      - zabbix-server-pgsql
+      - zabbix-frontend-php
+      - zabbix-agent2
+      - apache2
+      - libapache2-mod-php
+      - php-pgsql
+
+  - name: raiz-base-ws2025
+    # NetBIOS admite 15 caracteres como máximo.
+    hostname: raiz-base-ws25
+    os: windows-server-2025
+    ostype: Windows2025_64
+    iso: 26100.*SERVER_EVAL_x64FRE_es-es.iso
+    # 2 = Windows Server 2025 Standard Evaluation (experiencia de escritorio)
+    image_index: 2
+    mac_nat: 0800270A0F02
+    mac_lan: 0800270B0F02
+    vcpu: 2
+    ram_mb: 4096
+    disk_gb: 60
+    reenvios:
+      - {nombre: winrm, host: 55999, guest: 5985}
 
 # habilitada: false = definida en el plan, pero su creación llega en otra fase.
 lab_vms:
   - name: hq-xal-mon01
+    base: raiz-base-debian13
     habilitada: true
     os: debian-13
     ostype: Debian13_64
@@ -43,6 +92,7 @@ lab_vms:
       - {nombre: http, host: 18012, guest: 80}
 
   - name: ben-hua-srv01
+    base: raiz-base-debian13
     habilitada: false   # Fase 3.2
     os: debian-13
     ostype: Debian13_64
@@ -58,6 +108,7 @@ lab_vms:
       - {nombre: ssh, host: 2233, guest: 22}
 
   - name: ben-cor-dc01
+    base: raiz-base-ws2025
     habilitada: false   # Fase 3.3
     os: windows-server-2025
     ostype: Windows2025_64

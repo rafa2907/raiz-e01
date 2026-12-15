@@ -1,51 +1,98 @@
 # Punto de entrada del Integrante C (Córdoba / Huatusco / monitoreo).
-# Ejecutar desde la raíz del repositorio:
+# Desde la raíz del repositorio, en cualquier máquina con VirtualBox y el
+# .secrets/ del equipo copiado:
+#
 #   make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-up
 #
-#   lab-c-up        secretos + VMs + configuración (todo desde cero)
-#   lab-c-secretos  llaves y contraseñas en .secrets/lab-c/ (no sobrescribe)
-#   lab-c-crear     crea o reutiliza las VMs habilitadas (VMS="..." para elegir)
-#   lab-c-config    red fija + monitoreo con Ansible (LIMIT="..." para acotar)
-#   lab-c-check     lo mismo en modo --check --diff
-#   lab-c-verificar comprueba configuración, huella SSH, IP y sudo
-#   lab-c-estado    muestra estado y red de las VMs
-#   lab-c-destruir  VM=<vm> CONFIRMAR_BORRADO_VM=SI RAIZ_C_VM_UUID=<uuid>
+# lab-c-up comprueba requisitos, crea las VMs habilitadas en red-y-vms.yml
+# (base de la caché local -> Google Drive con sha256 -> instalación desde ISO)
+# y las configura con Ansible según la sede. Es idempotente: si las VMs ya
+# existen, solo las comprueba y vuelve a aplicar la configuración.
 #
-# Pendiente de acordar con el equipo: incluir este archivo en el Makefile raíz
-# y encadenar lab-c-up desde `make up`.
+#   lab-c-up              todo lo anterior
+#   lab-c-requisitos      herramientas y colecciones de Ansible
+#   lab-c-secretos        .secrets/lab-c y .secrets/monitoreo.yml (no sobrescribe)
+#   lab-c-crear           solo VMs (VMS="a b" para elegir; RAIZ_C_MODO=auto|base|iso)
+#   lab-c-config          solo Ansible (LIMIT=a,b para acotar)
+#   lab-c-check           Ansible en modo --check --diff
+#   lab-c-verificar       configuración, huella SSH/WinRM, IP y sudo
+#   lab-c-estado          estado y red de las VMs
+#   lab-c-destruir        VM=<vm> CONFIRMAR_BORRADO_VM=SI RAIZ_C_VM_UUID=<uuid>
+#   lab-c-bases           construye y exporta las bases cifradas (desde ISO)
+#   lab-c-bases-obtener   deja las bases en caché (las baja de Drive)
+#   lab-c-bases-verificar sha256 de la caché contra bases.yml
+#
+# Integración con el Makefile raíz (pendiente de acordar con el equipo):
+#   include aprovisionamiento/laboratorio/Makefile.cordoba
+#   up: nube-up lab-c-up
+# Las variables llevan prefijo LAB_C_ para no chocar con las del raíz.
 SHELL := /usr/bin/env bash
-VM_LAB := aprovisionamiento/laboratorio/scripts/vm-lab-c.sh
-INV := configuracion/inventarios/integrante_c.yml
-PLAYBOOK := configuracion/laboratorio_c.yml
-ANSIBLE_ENV := ANSIBLE_CONFIG=configuracion/ansible.cfg
+LAB_C_VM := aprovisionamiento/laboratorio/scripts/vm-lab-c.sh
+LAB_C_INV := configuracion/inventarios/integrante_c.yml
+LAB_C_PLAYBOOK := configuracion/laboratorio_c.yml
+LAB_C_REQ := aprovisionamiento/laboratorio/requirements.yml
+LAB_C_ANSIBLE := ANSIBLE_CONFIG=configuracion/ansible.cfg
+LAB_C_COLECCIONES := community.zabbix community.postgresql community.general \
+                     ansible.posix ansible.windows
 VMS ?=
-LIMIT ?= hq-xal-mon01
-export CONFIRMAR_BORRADO_VM RAIZ_C_VM_UUID
+BASES ?=
+LIMIT ?= $(shell $(LAB_C_VM) habilitadas 2>/dev/null)
+export CONFIRMAR_BORRADO_VM RAIZ_C_VM_UUID RAIZ_C_MODO
 
-.PHONY: lab-c-up lab-c-secretos lab-c-crear lab-c-config lab-c-check \
-        lab-c-verificar lab-c-estado lab-c-destruir
+.PHONY: lab-c-up lab-c-requisitos lab-c-secretos lab-c-crear lab-c-config \
+        lab-c-check lab-c-verificar lab-c-estado lab-c-destruir \
+        lab-c-bases lab-c-bases-obtener lab-c-bases-verificar
 
-lab-c-up: lab-c-crear lab-c-config
+lab-c-up: lab-c-requisitos lab-c-secretos
+	@SECONDS=0; \
+	$(LAB_C_VM) crear $(VMS) && \
+	$(LAB_C_ANSIBLE) ansible-playbook -i $(LAB_C_INV) --limit '$(LIMIT)' $(LAB_C_PLAYBOOK) && \
+	echo "lab-c-up terminado en $$((SECONDS / 60)) min $$((SECONDS % 60)) s"
+
+lab-c-requisitos:
+	@faltan=""; \
+	for c in VBoxManage ansible-playbook ansible-galaxy python3 gpg curl ssh ssh-keygen openssl sha256sum; do \
+	  command -v $$c >/dev/null || faltan="$$faltan $$c"; \
+	done; \
+	python3 -c 'import yaml' 2>/dev/null || faltan="$$faltan python3-yaml"; \
+	python3 -c 'import winrm' 2>/dev/null || faltan="$$faltan python3-winrm"; \
+	if [ -n "$$faltan" ]; then echo "Faltan:$$faltan"; exit 1; fi; \
+	instaladas=$$(ansible-galaxy collection list 2>/dev/null); \
+	for c in $(LAB_C_COLECCIONES); do \
+	  grep -q "^$$c " <<<"$$instaladas" || { \
+	    echo "Instalando colecciones de $(LAB_C_REQ)..."; \
+	    ansible-galaxy collection install -r $(LAB_C_REQ); break; }; \
+	done; \
+	echo "Requisitos OK."
 
 lab-c-secretos:
 	@scripts/generar-secretos-lab-c.sh
 	@scripts/generar-secretos-monitoreo.sh
 
 lab-c-crear: lab-c-secretos
-	@SECONDS=0; $(VM_LAB) crear $(VMS) && echo "Tiempo de creación: $${SECONDS}s"
+	@SECONDS=0; $(LAB_C_VM) crear $(VMS) && echo "Tiempo de creación: $${SECONDS}s"
 
 lab-c-config: lab-c-secretos
-	$(ANSIBLE_ENV) ansible-playbook -i $(INV) --limit '$(LIMIT)' $(PLAYBOOK)
+	$(LAB_C_ANSIBLE) ansible-playbook -i $(LAB_C_INV) --limit '$(LIMIT)' $(LAB_C_PLAYBOOK)
 
 lab-c-check: lab-c-secretos
-	$(ANSIBLE_ENV) ansible-playbook -i $(INV) --limit '$(LIMIT)' --check --diff $(PLAYBOOK)
+	$(LAB_C_ANSIBLE) ansible-playbook -i $(LAB_C_INV) --limit '$(LIMIT)' --check --diff $(LAB_C_PLAYBOOK)
 
 lab-c-verificar:
-	@$(VM_LAB) verificar $(VMS)
+	@$(LAB_C_VM) verificar $(VMS)
 
 lab-c-estado:
-	@$(VM_LAB) estado $(VMS)
+	@$(LAB_C_VM) estado $(VMS)
 
 lab-c-destruir:
 	@test -n "$(VM)" || { echo "Indica VM=<nombre>"; exit 1; }
-	@$(VM_LAB) destruir $(VM)
+	@$(LAB_C_VM) destruir $(VM)
+
+lab-c-bases: lab-c-requisitos lab-c-secretos
+	@$(LAB_C_VM) base-construir $(BASES)
+
+lab-c-bases-obtener:
+	@$(LAB_C_VM) bases-obtener $(BASES)
+
+lab-c-bases-verificar:
+	@$(LAB_C_VM) bases-verificar
