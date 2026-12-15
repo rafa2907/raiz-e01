@@ -57,3 +57,69 @@
   loop: "{{ zabbix_autoregistro }}"
   loop_control:
     label: "{{ item.so }} -> {{ item.template }}"
+
+# --- Alertas por correo (relay de Coatepec) --------------------------------
+# Se habilita el medio "Email" de fábrica: sin message_templates el módulo
+# conserva las plantillas de mensaje que trae Zabbix.
+- name: API | medio Email hacia el relay de Coatepec
+  community.zabbix.zabbix_mediatype:
+    name: Email
+    type: email
+    status: enabled
+    smtp_server: "{{ zabbix_smtp_server }}"
+    smtp_server_port: "{{ zabbix_smtp_port }}"
+    smtp_helo: "{{ zabbix_smtp_helo }}"
+    smtp_email: "{{ zabbix_alert_email_from }}"
+    smtp_security: None
+    smtp_authentication: false
+    state: present
+
+# passwd solo se usa si el usuario no existiera (override_passwd: false).
+- name: API | correo del administrador en Admin
+  community.zabbix.zabbix_user:
+    username: "{{ zabbix_admin_user }}"
+    usrgrps: "{{ zabbix_admin_grupos }}"
+    role_name: "{{ zabbix_admin_rol }}"
+    passwd: "{{ zabbix_admin_password }}"
+    override_passwd: false
+    user_medias:
+      - mediatype: Email
+        sendto: "{{ zabbix_alert_email_to }}"
+        period: 1-7,00:00-24:00
+        severity:
+          not_classified: false
+          information: false
+          warning: true
+          average: true
+          high: true
+          disaster: true
+        active: true
+    state: present
+  no_log: true
+
+- name: API | acción de notificación por correo
+  community.zabbix.zabbix_action:
+    name: RAIZ alertas por correo
+    event_source: trigger
+    status: enabled
+    esc_period: 1h
+    pause_in_maintenance: true
+    conditions:
+      - type: trigger_severity
+        operator: '>='
+        value: "{{ zabbix_alert_severidad_min }}"
+    operations:
+      - type: send_message
+        send_to_users: ["{{ zabbix_admin_user }}"]
+        media_type: Email
+    recovery_operations:
+      - type: send_message
+        send_to_users: ["{{ zabbix_admin_user }}"]
+        media_type: Email
+    state: present
+
+# --- Host de fábrica duplicado ---------------------------------------------
+- name: API | eliminar el host de fábrica {{ zabbix_host_fabrica }}
+  community.zabbix.zabbix_host:
+    host_name: "{{ zabbix_host_fabrica }}"
+    state: absent

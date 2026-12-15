@@ -1,11 +1,27 @@
 ---
 zabbix_server_ip: 10.10.1.12
 zabbix_server_hostname: hq-xal-mon01
+# Host que crea Zabbix al instalarse; duplica a hq-xal-mon01 (127.0.0.1, que
+# el agente rechaza) y da falsos "no disponible": se elimina por API.
+zabbix_host_fabrica: Zabbix server
 zabbix_db_name: zabbix
 zabbix_db_user: zabbix
-zabbix_smtp_server: ben-coa-mail01
+# --- Alertas por correo ----------------------------------------------------
+# Relay de Coatepec (ben-coa-mail01, principal.yml: nodos). Por IP: el nodo de
+# monitoreo no depende del DNS de Xalapa para avisar de una caída del DNS.
+# B autoriza 10.10.1.12 en mynetworks (envío sin autenticación, puerto 25).
+zabbix_smtp_server: 10.10.17.10
 zabbix_smtp_port: 25
+zabbix_smtp_helo: hq-xal-mon01.int.litoralcafe.mx
 zabbix_alert_email_from: monitoreo@litoralcafe.mx
+# Destinatario del administrador (docs/matriz-coatepec.md, criterio 6).
+zabbix_alert_email_to: [rsolis@litoralcafe.mx]
+# Severidad mínima que se notifica: warning, average, high o disaster.
+zabbix_alert_severidad_min: warning
+# Grupos y rol actuales de Admin: zabbix_user reemplaza los grupos que se le
+# pasen, así que deben ser exactamente estos para no cambiar sus permisos.
+zabbix_admin_grupos: [Zabbix administrators, Internal]
+zabbix_admin_rol: Super admin role
 
 # --- Secretos ---------------------------------------------------------------
 # zabbix_db_password y zabbix_admin_password NO tienen valor por defecto: se

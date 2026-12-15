@@ -144,14 +144,14 @@ scripts/
 | NTP | Cubierto y verificado |
 | Secretos fuera de Git | Cubierto y verificado |
 | Idempotencia `changed=0` | Cubierto y verificado |
-| **Alertas por correo de Zabbix** | **Pendiente (P1)** |
+| Alertas por correo de Zabbix | En código (P1); falta verificarlo en vivo con `make up` |
 
 ## 6. Pendientes del bloque C
 
 | # | Pendiente | Detalle |
 |---|---|---|
-| P1 | Alertas SMTP | `zabbix_smtp_server`/`zabbix_alert_email_from` están en defaults pero nada los usa: no hay medio activo, `Admin` sin destinatario. Falta medio Email (`ben-coa-mail01:25`, `monitoreo@litoralcafe.mx`), destinatario (`rsolis@litoralcafe.mx` según `docs/matriz-coatepec.md`) y acción, por API. |
-| P2 | Host de fábrica `Zabbix server` | Interfaz `127.0.0.1` no disponible (el agente solo acepta `10.10.1.12`); duplica a `hq-xal-mon01` y genera problemas falsos. Deshabilitar o eliminar por API. |
+| P1 | Alertas SMTP — **en código** | `tasks/api.yml`: medio `Email` de fábrica habilitado hacia `10.10.17.10:25` (sin auth, conserva las plantillas), `Admin` con `rsolis@litoralcafe.mx` (grupos y rol actuales) y acción `RAIZ alertas por correo` (severidad ≥ warning, problema y recuperación). Falta verificarlo en vivo y la prueba E2E con B. |
+| P2 | Host de fábrica `Zabbix server` — **en código** | `tasks/api.yml` lo elimina por API (`zabbix_host_fabrica`); `hq-xal-mon01` ya tiene `Zabbix server health`. Falta verificarlo en vivo. |
 | P3 | Documentación propia desactualizada | `docs/as-built-cordoba-huatusco-monitoreo.md`, `docs/runbook-cordoba-huatusco-monitoreo.md`, `aprovisionamiento/laboratorio/ben-cor-lab.md`, `configuracion/monitoreo/README.md`, `configuracion/monitoreo/notas-zabbix.md` (IP `10.10.1.20`, `hosts_raiz.json`, `provisionar_lab.sh`, `cor.int`). `windows/setup-ben-cor-dc01.ps1` obsoleto. |
 | P4 | Base WS2025 sin sysprep | El SID del dominio salió del SID de la base: otro Windows restaurado de `raiz-base-ws2025` no podría unirse. Reconstruir con sysprep antes de crear servidores miembro. |
 | P5 | Windows Installer en el DC | `msiexec` colgado y eventos `WindowsWcpOtherFailure3`. Reparar (`DISM /RestoreHealth`, `sfc /scannow`) si se instala otro MSI. |
@@ -163,7 +163,7 @@ scripts/
 
 Antes de fusionar:
 
-- [ ] P1 y P2 resueltos (alertas por correo; host `Zabbix server`).
+- [x] P1 y P2 en código (alertas por correo; host `Zabbix server`). Verificar en vivo con `make up`.
 - [ ] P3: documentación de C alineada con esta rama.
 - [ ] `lab-c-up` con `changed=0` en la rama de integración.
 
