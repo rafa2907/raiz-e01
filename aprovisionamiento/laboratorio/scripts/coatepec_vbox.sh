@@ -189,8 +189,8 @@ INV
   echo "Inventario generado en $ARCHIVO_INVENTARIO"
 }
 
-asegurar_maquina "ben-coa-nas01" 2048 2 "$PUERTO_SSH_NAS" "10.10.17.11/24" "08:00:27:17:11:01" "08:00:27:17:11:02" "si"
-asegurar_maquina "ben-coa-mail01" 2048 2 "$PUERTO_SSH_MAIL" "10.10.17.10/24" "08:00:27:17:10:01" "08:00:27:17:10:02" "no"
+asegurar_maquina "ben-coa-nas01" 2048 2 "$PUERTO_SSH_NAS" "10.10.17.11/16" "08:00:27:17:11:01" "08:00:27:17:11:02" "si"
+asegurar_maquina "ben-coa-mail01" 2048 2 "$PUERTO_SSH_MAIL" "10.10.17.10/16" "08:00:27:17:10:01" "08:00:27:17:10:02" "no"
 generar_inventario
 esperar_ssh "ben-coa-nas01" "$PUERTO_SSH_NAS"
 esperar_ssh "ben-coa-mail01" "$PUERTO_SSH_MAIL"

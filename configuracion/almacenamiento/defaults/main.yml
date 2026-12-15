@@ -100,11 +100,11 @@ nas_backup_dir: "/srv/nas/respaldos/trazabilidad"
 nas_identidad_backup_dir: "/srv/nas/respaldos/identidad"
 nas_backup_retention_days: 14
 nas_backup_schedule: "*-*-* 03:00:00"
-nas_remote_backup_enabled: false
+nas_remote_backup_enabled: true
 nas_remote_backup_host: "10.10.240.1"
 nas_remote_backup_user: "raizadmin"
 nas_remote_backup_path: "/var/backups/raiz-trazabilidad/"
-nas_remote_ssh_key_src: ""
+nas_remote_ssh_key_src: "{{ playbook_dir }}/../.secrets/ssh/raiz_nube_ed25519"
 nas_azure_sync_enabled: false
 nas_azure_storage_account: ""
 nas_azure_sas_token: ""
