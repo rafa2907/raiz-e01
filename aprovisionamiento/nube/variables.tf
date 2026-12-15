@@ -13,7 +13,7 @@ variable "responsable" {
 variable "fecha_expiracion" {
   description = "Fecha de expiración de los recursos en nube (AAAA-MM-DD)"
   type        = string
-  default     = "2026-12-15"
+  default     = "2026-12-20"
 }
 
 variable "location" {
