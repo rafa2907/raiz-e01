@@ -47,6 +47,7 @@
       @{ dns = $d.DNSRoot; netbios = $d.NetBIOSName; pdc = $d.PDCEmulator }
   register: dc_cordoba_ad
   changed_when: false
+  check_mode: false
   retries: 30
   delay: 10
   until: dc_cordoba_ad is succeeded
@@ -72,11 +73,16 @@
     parameters:
       Destinos: "{{ dc_cordoba_reenviadores }}"
     script: |
+      # SupportsShouldProcess: también corre en --check, donde solo informa
+      # (igual en las tareas de DNS siguientes).
+      [CmdletBinding(SupportsShouldProcess)]
       param([string[]]$Destinos)
       $ErrorActionPreference = 'Stop'
       $actual = @((Get-DnsServerForwarder).IPAddress | ForEach-Object { "$_" })
       if (($actual -join ',') -ne ($Destinos -join ',')) {
-        Set-DnsServerForwarder -IPAddress $Destinos
+        if (-not $Ansible.CheckMode) {
+          Set-DnsServerForwarder -IPAddress $Destinos
+        }
       } else { $Ansible.Changed = $false }
 
 - name: DNS | reenvío condicional a Xalapa de {{ dc_cordoba_zona_xalapa }}
@@ -95,11 +101,13 @@
     parameters:
       Ip: "{{ red_win_vm.ip }}"
     script: |
+      [CmdletBinding(SupportsShouldProcess)]
       param($Ip)
       $ErrorActionPreference = 'Stop'
       $p = 'HKLM:\SYSTEM\CurrentControlSet\Services\DNS\Parameters'
       $actual = (Get-ItemProperty $p -EA SilentlyContinue).ListenAddresses
       if ((@($actual) -join ',') -eq $Ip) { $Ansible.Changed = $false; return }
+      if ($Ansible.CheckMode) { return }
       dnscmd /ResetListenAddresses $Ip | Out-Null
       if ($LASTEXITCODE) { throw "dnscmd /ResetListenAddresses: $LASTEXITCODE" }
       Restart-Service DNS
@@ -110,6 +118,7 @@
       Ip: "{{ red_win_vm.ip }}"
       Zonas: ["{{ dc_cordoba_dominio }}", "_msdcs.{{ dc_cordoba_dominio }}"]
     script: |
+      [CmdletBinding(SupportsShouldProcess)]
       param($Ip, [string[]]$Zonas)
       $ErrorActionPreference = 'Stop'
       $Ansible.Changed = $false
@@ -117,7 +126,9 @@
         Get-DnsServerResourceRecord -ZoneName $z -RRType A |
           Where-Object { $_.RecordData.IPv4Address.ToString() -ne $Ip } |
           ForEach-Object {
-            Remove-DnsServerResourceRecord -ZoneName $z -InputObject $_ -Force
+            if (-not $Ansible.CheckMode) {
+              Remove-DnsServerResourceRecord -ZoneName $z -InputObject $_ -Force
+            }
             $Ansible.Changed = $true
           }
       }
@@ -129,11 +140,13 @@
     parameters:
       Zona: "{{ dc_cordoba_dominio }}"
     script: |
+      [CmdletBinding(SupportsShouldProcess)]
       param($Zona)
       $ErrorActionPreference = 'Stop'
       $a = Get-DnsServerResourceRecord -ZoneName $Zona -Name '@' -RRType A `
         -ErrorAction SilentlyContinue
       if ($a) { $Ansible.Changed = $false; return }
+      if ($Ansible.CheckMode) { return }
       nltest /dsregdns | Out-Null
       if ($LASTEXITCODE) { throw "nltest /dsregdns: $LASTEXITCODE" }
 
@@ -150,6 +163,7 @@
         Where-Object Type -eq A | ForEach-Object { "$($_.IPAddress)" })
   register: dc_cordoba_a
   changed_when: false
+  check_mode: false
   retries: 6
   delay: 10
   until: dc_cordoba_a.output | default([]) == [red_win_vm.ip]

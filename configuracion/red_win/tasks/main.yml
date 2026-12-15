@@ -47,9 +47,16 @@
       Ip: "{{ red_win_vm.ip }}"
       Prefijo: "{{ red_win_prefijo }}"
     script: |
+      # SupportsShouldProcess: el script corre también en --check, donde
+      # Cambiar solo informa (sin esto el módulo lo salta y marca changed).
+      [CmdletBinding(SupportsShouldProcess)]
       param($MacNat, $MacLan, $Ip, [int]$Prefijo)
       $ErrorActionPreference = 'Stop'
       $Ansible.Changed = $false
+      function Cambiar([scriptblock]$Accion) {
+        $Ansible.Changed = $true
+        if (-not $Ansible.CheckMode) { & $Accion }
+      }
       function Por-Mac($m) {
         Get-NetAdapter |
           Where-Object { ($_.MacAddress -replace '-', '') -eq $m }
@@ -58,32 +65,32 @@
         $a = Por-Mac $p[0]
         if (-not $a) { throw "Sin adaptador con MAC $($p[0])" }
         if ($a.Name -ne $p[1]) {
-          Rename-NetAdapter -Name $a.Name -NewName $p[1]
-          $Ansible.Changed = $true
+          Cambiar { Rename-NetAdapter -Name $a.Name -NewName $p[1] }
         }
       }
       $lan = @{ InterfaceAlias = 'raiz-lan'; AddressFamily = 'IPv4' }
       if ((Get-NetIPInterface @lan).Dhcp -ne 'Disabled') {
-        Set-NetIPInterface @lan -Dhcp Disabled
-        $Ansible.Changed = $true
+        Cambiar { Set-NetIPInterface @lan -Dhcp Disabled }
       }
       $ips = @(Get-NetIPAddress @lan -ErrorAction SilentlyContinue)
       $sobran = $ips | Where-Object {
         $_.IPAddress -ne $Ip -or $_.PrefixLength -ne $Prefijo
       }
       foreach ($x in $sobran) {
-        Remove-NetIPAddress -InputObject $x -Confirm:$false
-        $Ansible.Changed = $true
+        Cambiar { Remove-NetIPAddress -InputObject $x -Confirm:$false }
       }
       if (-not (Get-NetIPAddress @lan -IPAddress $Ip -EA SilentlyContinue)) {
-        New-NetIPAddress -InterfaceAlias raiz-lan -IPAddress $Ip `
-          -PrefixLength $Prefijo | Out-Null
-        $Ansible.Changed = $true
+        Cambiar {
+          New-NetIPAddress -InterfaceAlias raiz-lan -IPAddress $Ip `
+            -PrefixLength $Prefijo | Out-Null
+        }
       }
       # El NAT (10.0.2.15) no debe aparecer en el DNS del dominio.
       if ((Get-DnsClient -InterfaceAlias nat).RegisterThisConnectionsAddress) {
-        Set-DnsClient -InterfaceAlias nat -RegisterThisConnectionsAddress $false
-        $Ansible.Changed = $true
+        Cambiar {
+          Set-DnsClient -InterfaceAlias nat `
+            -RegisterThisConnectionsAddress $false
+        }
       }
 
 # Hora: el DC es la raíz de la jerarquía del dominio y toma la hora del pool
@@ -124,6 +131,7 @@
   ansible.windows.win_command: w32tm /query /source
   register: red_win_fuente
   changed_when: false
+  check_mode: false
   retries: 12
   delay: 5
   until: "'pool.ntp.org' in red_win_fuente.stdout"
