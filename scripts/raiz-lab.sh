@@ -41,6 +41,7 @@ INV_COA=configuracion/inventarios/coatepec_lab.yml
 XALAPA_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/raiz-e01/xalapa
 XALAPA_INV=$XALAPA_DIR/inventario/hosts.yml
 FASES=${RAIZ_FASES:-xalapa coatepec dkim huatusco cordoba verificar}
+RED_LAN=${RAIZ_INTNET:-raiz-lan}
 export ANSIBLE_CONFIG=$RAIZ/configuracion/ansible.cfg
 
 # nombre -> "RAM_MB puerto_NAT integrante"; la RAM real se lee de VirtualBox si la VM existe.
@@ -134,7 +135,7 @@ ssh_xalapa() { ./aprovisionamiento/lab/xalapa-vm.sh ssh "$@"; }
 
 # --- Preflight ----------------------------------------------------------------
 preflight() {
-  local faltan="" c vm u propia puerto linea propietario nombre
+  local faltan="" c vm u propia puerto linea propietario nombre nic ajenas=""
   log "Preflight (sin tocar VMs)"
   for c in VBoxManage ansible ansible-playbook ansible-inventory python3 genisoimage xorriso curl \
            ssh ssh-keyscan gpg; do
@@ -147,20 +148,37 @@ preflight() {
   propia=$(xalapa_uuid_manifiesto)
   if [[ -n "$u" && "$u" != "$propia" ]]; then
     error "Existe una VM hq-xal-idp01 ($u) que no creó control-xalapa.py (manifiesto: ${propia:-ninguno}).
-  Este script no la toca. Apágala y renómbrala tú, por ejemplo:
+  Este script no la toca. Apágala, renómbrala y sácala de $RED_LAN tú, por ejemplo:
     VBoxManage controlvm hq-xal-idp01 acpipowerbutton
     VBoxManage modifyvm hq-xal-idp01 --name hq-xal-idp01-manual
-  (o quítale la red raiz-lan) y vuelve a correr make up."
+    VBoxManage modifyvm hq-xal-idp01-manual --intnetN $RED_LAN-manual   (N = NIC en $RED_LAN)
+  y vuelve a correr make up."
   fi
 
   # 2. Puertos NAT: cada puerto del plan solo puede reenviarlo su VM.
+  # 3. raiz-lan: solo los seis nodos del plan. control-xalapa.py rechaza
+  #    cualquier otra VM conectada, aunque esté apagada; aquí se detecta antes
+  #    de crear nada.
   declare -A uso=()
   while IFS= read -r linea; do
     nombre=${linea#\"}; nombre=${nombre%%\"*}
     u=${linea##*\{}; u=${u%\}}
+    local info_u
+    info_u=$(info_vm "$u")
     while IFS= read -r puerto; do uso[$puerto]="$nombre|$(estado "$u")"; done < <(
-      info_vm "$u" | sed -n 's/^Forwarding([0-9]*)="[^,]*,tcp,[^,]*,\([0-9]*\),.*/\1/p')
+      sed -n 's/^Forwarding([0-9]*)="[^,]*,tcp,[^,]*,\([0-9]*\),.*/\1/p' <<<"$info_u")
+    nic=$(sed -n "s/^intnet\([0-9]*\)=\"$RED_LAN\"$/\1/p" <<<"$info_u" | head -1)
+    if [[ -n "$nic" ]] && ! contiene "$nombre" "${ORDEN[@]}"; then
+      ajenas+="    $nombre ($(estado "$u"), NIC $nic):"$'\n'
+      ajenas+="      VBoxManage controlvm \"$nombre\" acpipowerbutton   # si está encendida"$'\n'
+      ajenas+="      VBoxManage modifyvm \"$nombre\" --intnet$nic $RED_LAN-fuera"$'\n'
+    fi
   done < <(VBoxManage list vms)
+  if [[ -n "$ajenas" ]]; then
+    error "Hay VMs fuera del plan conectadas a la red interna $RED_LAN; Xalapa (A) se negaría a
+  arrancar. Este script no las toca: desconéctalas tú (se puede revertir con --intnetN $RED_LAN):
+$ajenas"
+  fi
   for vm in "${ORDEN[@]}"; do
     puerto=$(cut -d' ' -f2 <<<"${PLAN[$vm]}")
     [[ -n "${uso[$puerto]:-}" ]] || continue
@@ -172,14 +190,14 @@ preflight() {
     aviso "El puerto NAT $puerto de $vm también lo tiene $propietario (apagada); no la enciendas a la vez."
   done
 
-  # 3. Disco y RAM.
+  # 4. Disco y RAM.
   local disco ram_total
   disco=$(df --output=avail -BG "$HOME" | tail -1 | tr -dc 0-9)
   ((disco >= 40)) || aviso "Solo hay ${disco} GB libres en $HOME; un ciclo completo desde cero usa ~40 GB."
   ram_total=$(awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo)
   # Fase más exigente: Córdoba con mon01 + dc01 (5120 MB) + margen.
   ((ram_total >= 5120 + MARGEN_MB + 2048)) || error "El anfitrión tiene ${ram_total} MB; hacen falta al menos $((5120 + MARGEN_MB + 2048)) MB."
-  log "Preflight OK: herramientas, VMs ajenas, puertos NAT ($(printf '%s ' "${!uso[@]}" | wc -w) en uso), ${disco} GB en disco, $(ram_libre)/${ram_total} MB de RAM libres."
+  log "Preflight OK: herramientas, VMs ajenas en $RED_LAN, puertos NAT ($(printf '%s ' "${!uso[@]}" | wc -w) en uso), ${disco} GB en disco, $(ram_libre)/${ram_total} MB de RAM libres."
 }
 
 # --- Fases ----------------------------------------------------------------------

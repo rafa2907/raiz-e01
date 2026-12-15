@@ -425,13 +425,15 @@ instalar_windows() {
   # WinRM responde antes de que termine el script de arranque.
   local limite=$((SECONDS + 900))
   until winrm_ps 'Test-Path C:\Windows\Temp\raiz-bootstrap.ok' 2>/dev/null | grep -q True; do
-    (( SECONDS < limite )) || error "El script de arranque de Windows no terminó."
+    (( SECONDS < limite )) || error "WinRM no confirmó el arranque de $VM_NOMBRE en 15 min. Si \
+$CLAVE_WIN no es la del equipo, la base rechaza la autenticación. $(pista_secretos)"
     sleep 15
   done
 }
 
 instalar_iso() {
-  [[ -n "$VM_ISO" ]] || error "No se encontró la ISO: $VM_ISO_PATRON"
+  [[ -n "$VM_ISO" ]] || error "No hay base utilizable para $VM_NOMBRE (ver avisos arriba) ni ISO en \
+$VM_ISO_PATRON. $(pista_secretos)"
   comprobar_recursos
   if es_windows; then instalar_windows; else instalar_debian; fi
 }
@@ -503,12 +505,51 @@ obtener_base() {  # $1 = nombre de la base
 }
 
 # ¿La base sirve con los secretos de esta máquina?
+# Las bases quedan ligadas al .secrets/lab-c/ con el que se construyeron:
+# bases.pass las cifra, la llave de Ansible y hostkeys/ (known_hosts) van
+# dentro de la base Debian y windows_admin_password es la del Administrador de
+# la base Windows. generar-secretos-lab-c.sh crea secretos NUEVOS si faltan,
+# que no sirven para las bases publicadas.
+pista_secretos() {
+  printf '%s' "Para restaurar desde las bases, copia en $SEC/ la carpeta .secrets/lab-c/ \
+completa del equipo (por un canal privado, nunca en Git): bases.pass, ssh/, hostkeys/, \
+known_hosts, ansible_password y windows_admin_password. Sin ella, la alternativa es \
+instalar desde ISO: RAIZ_C_MODO=iso con la ISO $(basename "$VM_ISO_PATRON") en \
+$(dirname "$VM_ISO_PATRON") (o en RAIZ_C_ISO_DIR)."
+}
+
+# Comprueba bases.pass sin descifrar toda la base: con la clave correcta lo
+# primero que sale es la cabecera tar del .ova ("ustar" en el byte 257); se
+# leen 512 bytes y se corta gpg. Con otra clave no sale nada válido.
+pase_bases_valido() {
+  local dir pid cabecera
+  dir=$(mktemp -d)
+  mkfifo "$dir/salida"
+  LC_ALL=C gpg --batch --quiet --pinentry-mode loopback --no-symkey-cache \
+      --passphrase-file "$PASE_BASES" --decrypt "$VM_CACHE/$B_ARCHIVO" \
+      >"$dir/salida" 2>/dev/null &
+  pid=$!
+  cabecera=$(timeout 30 head -c 512 "$dir/salida" | tail -c +258 | head -c 5) || true
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  rm -rf -- "$dir"
+  [[ "$cabecera" == ustar ]]
+}
+
 base_compatible() {  # usa B_* de obtener_base
-  [[ -s "$PASE_BASES" ]] || { aviso "Falta $PASE_BASES: no se pueden descifrar las bases."; return 1; }
+  if [[ ! -s "$PASE_BASES" ]]; then
+    aviso "Falta $PASE_BASES: las bases van cifradas con la clave del equipo. $(pista_secretos)"
+    return 1
+  fi
+  if ! pase_bases_valido; then
+    aviso "$PASE_BASES no descifra $B_ARCHIVO: no es la clave con que el equipo cifró las bases \
+(¿la generó generar-secretos-lab-c.sh en esta máquina?). $(pista_secretos)"
+    return 1
+  fi
   if [[ "$VM_OS" == debian-* ]]; then
-    [[ -s "$LLAVE.pub" ]] || return 1
+    [[ -s "$LLAVE.pub" ]] || { aviso "Falta $LLAVE.pub. $(pista_secretos)"; return 1; }
     if [[ "$(ssh-keygen -lf "$LLAVE.pub" | cut -d' ' -f2)" != "$B_LLAVE_ANSIBLE" ]]; then
-      aviso "La base se construyó con otra llave de Ansible: falta el .secrets/ del equipo."
+      aviso "La base $VM_BASE se construyó con otra llave de Ansible. $(pista_secretos)"
       return 1
     fi
   fi
@@ -556,7 +597,7 @@ restaurar() {
   ova="$TMP_OVA/$base.ova"
   log "Descifrando $B_ARCHIVO..."
   gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$PASE_BASES" \
-      --output "$ova" --decrypt "$VM_CACHE/$B_ARCHIVO" || error "No se pudo descifrar $B_ARCHIVO (¿bases.pass distinto?)."
+      --output "$ova" --decrypt "$VM_CACHE/$B_ARCHIVO" || error "No se pudo descifrar $B_ARCHIVO. $(pista_secretos)"
   [[ "$(sha256 "$ova")" == "$B_OVA_SHA256" ]] || error "El .ova descifrado no coincide con bases.yml."
   log "Importando $base como $VM_NOMBRE..."
   VBoxManage import "$ova" --vsys 0 --vmname "$VM_NOMBRE" --ostype "$VM_OSTYPE" >/dev/null
@@ -604,7 +645,7 @@ cmd_crear() {
       log "$vm: restauración desde la base $VM_BASE."
       restaurar
     elif [[ "$MODO" == base ]]; then
-      error "RAIZ_C_MODO=base y la base $VM_BASE no está disponible."
+      error "RAIZ_C_MODO=base y la base $VM_BASE no está disponible o no corresponde a $SEC (ver avisos arriba)."
     else
       log "$vm: sin base utilizable, instalación desde ISO."
       instalar_iso

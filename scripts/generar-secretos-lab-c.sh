@@ -25,6 +25,11 @@ for c in ssh-keygen openssl python3; do
   command -v "$c" >/dev/null || { echo "Falta $c" >&2; exit 1; }
 done
 
+# Secretos que quedan dentro de las bases publicadas (ver aviso al final).
+LIGADOS_NUEVOS=""
+for f in ssh/raiz_lab_ed25519 windows_admin_password bases.pass; do
+  [[ -e "$DIR/$f" ]] || LIGADOS_NUEVOS="$LIGADOS_NUEVOS $f"
+done
 if [[ ! -e "$DIR/ssh/raiz_lab_ed25519" ]]; then
   ssh-keygen -q -t ed25519 -N '' -C "raiz-lab-c-ansible" -f "$DIR/ssh/raiz_lab_ed25519"
   echo "Creada llave de Ansible $DIR/ssh/raiz_lab_ed25519"
@@ -47,6 +52,14 @@ secreto "$DIR/windows_admin_password" gen_win
 secreto "$DIR/ad_safe_mode_password" gen_win
 gen_pass() { openssl rand -hex 32; }
 secreto "$DIR/bases.pass" gen_pass
+if [[ -n "$LIGADOS_NUEVOS" ]]; then
+  cat >&2 <<AVISO
+AVISO: se generaron secretos nuevos en $DIR:$LIGADOS_NUEVOS. Las bases publicadas en Drive
+(bases.yml) se construyeron con el .secrets/lab-c/ del equipo y no funcionan
+con estos: copia esa carpeta completa por un canal privado antes de make up,
+o instala desde ISO con RAIZ_C_MODO=iso (vm-lab-c.sh lo explica al fallar).
+AVISO
+fi
 
 # VMs Linux y su puerto SSH reenviado; las bases se identifican por alias.
 mapfile -t vms < <(python3 -I - "$DEF" <<'PY'

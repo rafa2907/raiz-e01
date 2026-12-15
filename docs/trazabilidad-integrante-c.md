@@ -202,9 +202,18 @@ make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-up
 # Solo una VM / solo Ansible acotado:
 make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-crear VMS=ben-cor-dc01
 make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-config LIMIT=ben-cor-dc01
-# Bases:
+# Bases (ligadas a .secrets/lab-c/ completo del equipo; vm-lab-c.sh comprueba
+# bases.pass en ~1 s y explica qué falta antes de intentar restaurar):
 make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-bases-verificar
 RAIZ_C_BASES_DIR=/ruta/temporal make -f aprovisionamiento/laboratorio/Makefile.cordoba lab-c-bases-obtener
+```
+
+Zabbix: estado y tiempos de alerta (Problem, correo en `ben-coa-mail01`, recuperación):
+
+```bash
+python3 pruebas/medir_alerta_zabbix.py estado
+python3 pruebas/medir_alerta_zabbix.py prueba ben-hua-srv01 [--modo vm]
+python3 pruebas/medir_alerta_zabbix.py prueba ben-cor-dc01
 ```
 
 Respaldo fuera del repo: `~/respaldos-raiz/ben-cor-dc01.vbox.respaldo` (VM previa
