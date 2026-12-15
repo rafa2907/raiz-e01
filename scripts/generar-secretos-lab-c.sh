@@ -2,11 +2,15 @@
 # Genera los secretos del laboratorio del Integrante C en .secrets/lab-c/
 # (excluido de Git). Nunca sobrescribe un secreto existente.
 #   ssh/raiz_lab_ed25519          llave de Ansible para los nodos Linux
-#   hostkeys/<vm>/ssh_host_*      llave de host pregenerada de cada VM Linux,
-#                                 para verificar su huella sin confiar a ciegas
+#   hostkeys/<vm|base>/ssh_host_* llave de host pregenerada de cada VM y base
+#                                 Linux, para verificar su huella sin confiar
 #   known_hosts                   se regenera desde las llaves públicas de host
+#                                 (VMs por [127.0.0.1]:puerto, bases por alias)
 #   ansible_password              contraseña de consola del usuario ansible
 #   windows_admin_password        contraseña del Administrador de Windows
+#   bases.pass                    clave de cifrado gpg de las bases .ova.gpg
+# En otra máquina se copia el .secrets/ del equipo: este script no reemplaza
+# nada existente, así que las bases y las VMs siguen coincidiendo.
 # Uso: scripts/generar-secretos-lab-c.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,8 +42,10 @@ gen_hex() { openssl rand -hex 24; }
 gen_win() { printf 'Rz-%s-%s9a\n' "$(openssl rand -hex 10)" "$(openssl rand -hex 4 | tr a-f A-F)"; }
 secreto "$DIR/ansible_password" gen_hex
 secreto "$DIR/windows_admin_password" gen_win
+gen_pass() { openssl rand -hex 32; }
+secreto "$DIR/bases.pass" gen_pass
 
-# VMs Linux y su puerto SSH reenviado, leídos de la definición.
+# VMs Linux y su puerto SSH reenviado; las bases se identifican por alias.
 mapfile -t vms < <(python3 -I - "$DEF" <<'PY'
 import sys, yaml
 d = yaml.safe_load(open(sys.argv[1]))
@@ -47,6 +53,9 @@ for v in d["lab_vms"]:
     if v["os"].startswith("debian"):
         ssh = [r["host"] for r in v.get("reenvios", []) if r["nombre"] == "ssh"]
         print(f'{v["name"]} {ssh[0] if ssh else ""}')
+for b in d.get("lab_bases", []):
+    if b["os"].startswith("debian"):
+        print(f'{b["name"]} alias')
 PY
 )
 
@@ -61,10 +70,12 @@ for linea in "${vms[@]}"; do
     ssh-keygen -q -t ed25519 -N '' -C "root@$vm" -f "$llave"
     echo "Creada llave de host de $vm"
   fi
-  if [[ -n "$puerto" ]]; then
+  if [[ "$puerto" == alias ]]; then
+    printf '%s %s\n' "$vm" "$(cut -d' ' -f1,2 "$llave.pub")" >>"$KH_TMP"
+  elif [[ -n "$puerto" ]]; then
     printf '[127.0.0.1]:%s %s\n' "$puerto" "$(cut -d' ' -f1,2 "$llave.pub")" >>"$KH_TMP"
   fi
 done
 mv "$KH_TMP" "$DIR/known_hosts"
 trap - EXIT
-echo "Actualizado $DIR/known_hosts (${#vms[@]} VM Linux)"
+echo "Actualizado $DIR/known_hosts (${#vms[@]} VMs y bases Linux)"
