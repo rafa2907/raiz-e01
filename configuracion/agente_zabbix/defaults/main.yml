@@ -1,0 +1,10 @@
+---
+# Zabbix Agent 2 en los nodos Linux monitoreados por hq-xal-mon01.
+# zabbix_server_ip llega del inventario (RAIZ_C_ZBX_IP en pruebas).
+agente_zabbix_server: "{{ zabbix_server_ip | default('10.10.1.12') }}"
+agente_zabbix_hostname: "{{ inventory_hostname }}"
+# Debe coincidir con el autorregistro de respaldo (monitoreo/defaults:
+# metadatos con "RAIZ-" y el SO). raiz_sede viene del grupo del inventario.
+agente_zabbix_metadata: "RAIZ-{{ raiz_sede | default('SinSede') }} Linux"
+agente_zabbix_puerto: 10050
+agente_zabbix_conf: /etc/zabbix/zabbix_agent2.conf

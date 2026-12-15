@@ -35,6 +35,9 @@ all:
          | default(raiz_c_secretos ~ '/known_hosts', true) }}
       -o HostKeyAlgorithms=ssh-ed25519
       -o IdentitiesOnly=yes
+    # ListenIP de zabbix_server y Server/ServerActive de los agentes.
+    zabbix_server_ip: >-
+      {{ lookup('env', 'RAIZ_C_ZBX_IP') | default('10.10.1.12', true) }}
   children:
     monitoreo:
       hosts:
@@ -43,13 +46,12 @@ all:
             {{ lookup('env', 'RAIZ_C_MON_HOST') | default('127.0.0.1', true) }}
           ansible_port: >-
             {{ lookup('env', 'RAIZ_C_MON_PORT') | default('2212', true) }}
-          # ListenIP de zabbix_server y Server/ServerActive de los agentes.
-          zabbix_server_ip: >-
-            {{ lookup('env', 'RAIZ_C_ZBX_IP') | default('10.10.1.12', true) }}
           # Puerto con el que este host llega al frontend (reenvío NAT a :80).
           zabbix_api_port: >-
             {{ lookup('env', 'RAIZ_C_ZBX_API_PORT') | default('18012', true) }}
     huatusco:
+      vars:
+        raiz_sede: Huatusco
       hosts:
         ben-hua-srv01:
           ansible_host: >-
@@ -57,6 +59,8 @@ all:
           ansible_port: >-
             {{ lookup('env', 'RAIZ_C_HUA_PORT') | default('2233', true) }}
     cordoba:
+      vars:
+        raiz_sede: Cordoba
       hosts:
         ben-cor-dc01:
           ansible_host: >-
@@ -74,7 +78,7 @@ all:
                | default(lookup('file',
                                 raiz_c_secretos ~ '/windows_admin_password',
                                 errors='ignore'), true) }}
-    # Nodos donde el rol de agente (Fase 2.2) instalará Zabbix Agent 2.
+    # Nodos con Zabbix Agent 2 (rol agente_zabbix en Linux; Windows, Fase 3.3).
     agentes_zabbix:
       children:
         huatusco:

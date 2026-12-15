@@ -93,7 +93,7 @@ lab_vms:
 
   - name: ben-hua-srv01
     base: raiz-base-debian13
-    habilitada: false   # Fase 3.2
+    habilitada: true    # Fase 3.2
     os: debian-13
     ostype: Debian13_64
     iso: debian-13*-amd64-netinst.iso
