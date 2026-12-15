@@ -23,11 +23,37 @@ make deps && make up
    - VirtualBox 7.x: <https://www.virtualbox.org/wiki/Linux_Downloads>; si falta `vboxdrv`, `sudo /sbin/vboxconfig`.
    - Ansible: `sudo apt install ansible-core` (>= 2.17) o `pipx install ansible-core`.
 3. Instala las colecciones de Ansible de los cuatro integrantes desde `configuracion/requirements.yml` (no reinstala las que ya cumplen la versión).
-4. Verifica arquitectura x86_64 y al menos 8 GB de RAM.
+4. Verifica arquitectura x86_64 y al menos 8 GB de RAM (mínimo técnico; se recomiendan 16 GB, ver abajo).
 
 `make deps-verificar` hace las mismas comprobaciones sin instalar nada.
 
-Recomendado: 16 GB de RAM y unos 40 GB libres en `$HOME`. Con menos RAM, `make up` pausa (`savestate`) las VMs que cada fase no necesita; `make lab-estado` muestra cuáles quedaron pausadas y `make lab-reanudar` las reanuda. `make lab-preflight` revisa herramientas, puertos NAT, disco, RAM y VMs ajenas en `raiz-lan` sin tocar ninguna VM.
+### Equipo recomendado
+
+| Recurso | Recomendado (mínimo práctico) | Cómo comprobarlo |
+|---------|-------------------------------|------------------|
+| RAM | **16 GB** | `free -g` |
+| Disco libre en `$HOME` | **40 GB** (VMs, bases cifradas e imágenes) | `df -h ~` |
+| CPU | **x86_64 con virtualización `VT-x` / `AMD-V` activada en el BIOS/UEFI** | `grep -cE 'vmx\|svm' /proc/cpuinfo` (mayor que 0) |
+| Sistema | Debian 13 o Ubuntu reciente, VirtualBox 7.x, Ansible ≥ 2.17 | `make deps-verificar` |
+
+**Con menos de 16 GB no se recomienda.** Las seis VMs piden ~13.8 GB y no caben juntas ni con 16 GB: `make up` pausa (`savestate`) las que cada fase no necesita. La fase más exigente es la de Córdoba, que necesita **~6.1 GB libres a la vez** (`hq-xal-mon01` 2 GB + `ben-cor-dc01` 3 GB + 1 GB de margen). `make deps-verificar` acepta desde 8 GB, pero con 8 GB y un escritorio abierto esa fase suele fallar con «Faltan N MB de RAM».
+
+`make lab-preflight` revisa herramientas, puertos NAT, disco, RAM y VMs ajenas en `raiz-lan` sin tocar ninguna VM. `make lab-estado` muestra qué VMs quedaron pausadas y `make lab-reanudar` las reanuda.
+
+### Ajustes opcionales según el equipo
+
+Variables que ya existen; ninguna es obligatoria:
+
+| Situación | Ajuste |
+|-----------|--------|
+| Disco mecánico o equipo lento (una VM de Córdoba/Huatusco agota la espera) | `RAIZ_C_ESPERA_MIN=120 make up` (60 min Linux / 90 min Windows por defecto) |
+| RAM justa | `RAIZ_MARGEN_RAM_MB=512 make up` y `margen_ram_mb: 512` en `aprovisionamiento/laboratorio/red-y-vms.yml` (el margen se comprueba en los dos sitios) |
+| Más RAM o SSD | Sin cambios: si hay RAM libre no pausa nada. Opcional: más `vcpu`/`ram_mb` para las VMs de C en `red-y-vms.yml` |
+| Retomar sin repetir lo hecho | `RAIZ_FASES="huatusco cordoba verificar" make up` |
+| ISOs o bases en otra carpeta | `RAIZ_C_ISO_DIR=/ruta`, `RAIZ_C_BASES_DIR=/ruta` |
+| Puertos NAT ocupados por otro programa | Coatepec: `RAIZ_COA_MAIL_SSH`, `RAIZ_COA_NAS_SSH`. C: `reenvios` en `red-y-vms.yml` **y** `RAIZ_C_MON_PORT` / `RAIZ_C_HUA_PORT` / `RAIZ_C_COR_PORT` |
+
+RAM, CPU y disco de Xalapa (A) y Coatepec (B) son fijos en sus scripts. Detalle en el [runbook del laboratorio](docs/runbook-laboratorio.md#9-requisitos-y-ajustes-por-equipo).
 
 Operación diaria, rutas de logs, tiempos medidos y guion del simulacro: [docs/runbook-laboratorio.md](docs/runbook-laboratorio.md).
 

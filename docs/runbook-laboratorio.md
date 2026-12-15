@@ -181,7 +181,7 @@ Si se interrumpe (Ctrl+C o error), vuelve a levantar el agente o la VM.
 | 6 | Idempotencia | `make lab-verificar` | `changed=0` en todos los hosts |
 
 Antes de empezar: `git pull` en `feat/integracion-unificada`, `.secrets/`
-completo en el anfitrión y al menos 40 GB libres y 8 GB de RAM.
+completo en el anfitrión, 40 GB libres y 16 GB de RAM (ver la sección 9).
 
 ## 8. Fallos conocidos y su arreglo (ya en la rama)
 
@@ -196,3 +196,58 @@ completo en el anfitrión y al menos 40 GB libres y 8 GB de RAM.
 
 Al reportar un fallo: el log completo, `make lab-estado`, la tarea y el
 `Origin:` del error, y `git log --oneline -1`.
+
+## 9. Requisitos y ajustes por equipo
+
+### Requisitos
+
+| Recurso | Recomendado (mínimo práctico) | Notas |
+|---------|-------------------------------|-------|
+| RAM | **16 GB** | Con menos no se recomienda: la fase de Córdoba necesita ~6.1 GB **libres** a la vez (`hq-xal-mon01` 2048 MB + `ben-cor-dc01` 3072 MB + 1024 MB de margen). `make deps-verificar` acepta desde 8 GB, pero es un mínimo técnico. |
+| Disco libre en `$HOME` | **40 GB** | Imagen Debian de Coatepec (~3 GB), bases cifradas de C (Debian y WS2025, ~12.4 GB la de Windows), discos de las seis VMs. `make lab-preflight` avisa por debajo de 40 GB. |
+| CPU | **x86_64 con `VT-x`/`AMD-V` activada** | `grep -cE 'vmx\|svm' /proc/cpuinfo` debe dar más de 0. Las VMs usan 1–2 vCPU; cualquier CPU de 4 hilos basta. |
+| Disco | SSD recomendado | Con disco mecánico funciona (así se midió la sección 3), pero cada fase tarda más. |
+
+RAM por VM y quién la define:
+
+| VM | RAM | vCPU | Disco | Dónde se define | ¿Ajustable sin tocar código? |
+|----|-----|------|-------|-----------------|------------------------------|
+| hq-xal-idp01 (A) | 3072 MB | 2 | 20 GB | `aprovisionamiento/lab/control-xalapa.py` | No |
+| ben-coa-mail01 (B) | 2048 MB | 2 | 20 GB | `aprovisionamiento/laboratorio/scripts/coatepec_vbox.sh` | No |
+| ben-coa-nas01 (B) | 2048 MB | 2 | 20 GB + 3 × 4 GB (RAID) | ídem | No |
+| hq-xal-mon01 (C) | 2048 MB | 2 | 20 GB | `aprovisionamiento/laboratorio/red-y-vms.yml` | Sí, editando el YAML |
+| ben-hua-srv01 (C) | 1536 MB | 1 | 20 GB | ídem | Sí, editando el YAML |
+| ben-cor-dc01 (C) | 3072 MB | 2 | 60 GB | ídem | Sí, editando el YAML |
+
+`disk_gb` de C solo se aplica al crear desde ISO; al restaurar desde una base,
+el disco es el de la base (dinámico: ocupa lo usado).
+
+### Variables opcionales (ya existen)
+
+| Variable | Por defecto | Para qué |
+|----------|-------------|----------|
+| `RAIZ_FASES` | `xalapa coatepec dkim huatusco cordoba verificar` | Correr solo algunas fases de `make up` |
+| `RAIZ_MARGEN_RAM_MB` | 1024 | RAM libre que el orquestador deja al anfitrión antes de encender una VM |
+| `margen_ram_mb` (en `red-y-vms.yml`) | 1024 | El mismo margen, comprobado por `vm-lab-c.sh`; bájalos juntos |
+| `RAIZ_C_ESPERA_MIN` | 60 (Linux) / 90 (Windows) | Minutos que C espera a que una VM responda; súbelo en discos lentos |
+| `RAIZ_C_MODO` | `auto` | `base` (solo restaurar de bases cifradas), `iso` (instalar desde ISO) o `auto` (base si está disponible y es compatible; si no, ISO) |
+| `RAIZ_C_ISO_DIR` | `~/Descargas` | Carpeta de las ISO de Debian 13 y Windows Server 2025 |
+| `RAIZ_C_BASES_DIR` | `~/.cache/raiz-lab-c/bases` | Caché de las bases cifradas |
+| `RAIZ_C_MON_PORT`, `RAIZ_C_HUA_PORT`, `RAIZ_C_COR_PORT`, `RAIZ_C_ZBX_API_PORT` | 2212, 2233, 55985, 18012 | Puertos que usa Ansible; si se cambian, cambiar también `reenvios` en `red-y-vms.yml` |
+| `RAIZ_COA_MAIL_SSH`, `RAIZ_COA_NAS_SSH` | 2213, 2214 | Puertos SSH de Coatepec |
+| `RAIZ_INTNET` | `raiz-lan` | Nombre de la red interna de VirtualBox |
+| `RAIZ_ZBX_API` | `http://127.0.0.1:18012/zabbix/api_jsonrpc.php` | API que usa `medir_alerta_zabbix.py` |
+
+### Perfiles
+
+| Anfitrión | Qué esperar | Qué ajustar |
+|-----------|-------------|-------------|
+| 8–12 GB de RAM | No recomendado. `make up` pausa casi todo; Córdoba puede fallar por RAM | Cerrar el navegador; `RAIZ_MARGEN_RAM_MB=512` y `margen_ram_mb: 512`; correr por fases con `RAIZ_FASES` |
+| 16 GB, disco mecánico | Funciona (perfil medido en este runbook) | `RAIZ_C_ESPERA_MIN=120` si una VM de C agota la espera |
+| 32 GB o más, SSD | Sin pausas; más rápido | Nada obligatorio; opcional más `vcpu`/`ram_mb` para C |
+
+Valores fijos que hoy no se pueden ajustar sin cambiar código (a coordinar con
+su responsable): RAM/CPU/disco/puerto 2211 de Xalapa (`control-xalapa.py`),
+RAM/CPU/disco y espera de SSH de 120 s de Coatepec (`coatepec_vbox.sh`), y en
+el orquestador las esperas de la verificación (SSH de Xalapa 120 s, revisión
+de reloj 60 s, DNS cruzado 45 s) y la RAM mínima de 8192 MB.
