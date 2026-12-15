@@ -58,7 +58,7 @@ ORDEN_PAUSA=(ben-coa-nas01 ben-hua-srv01 ben-coa-mail01 hq-xal-idp01 ben-cor-dc0
 # Nodos que control-xalapa.py acepta como pares en raiz-lan (PROJECT_PEERS).
 PARES_XALAPA=(hq-xal-mon01 ben-coa-mail01 ben-coa-nas01 ben-cor-dc01 ben-hua-srv01 nube-app01)
 
-log() { printf '\n\033[1;36m[raiz-lab]\033[0m %s\n' "$*"; }
+log() { printf '\n\033[1;36m[raiz-lab %(%H:%M:%S)T]\033[0m %s\n' -1 "$*"; }
 aviso() { printf '\033[1;33m[raiz-lab] AVISO:\033[0m %s\n' "$*" >&2; }
 error() { printf '\033[1;31m[raiz-lab] ERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
@@ -314,11 +314,22 @@ fase_verificar() {
   pausar ben-hua-srv01
   preparar hq-xal-idp01 ben-cor-dc01
   esperar_ssh_xalapa
-  r=$(ssh_xalapa dig +short @127.0.0.1 ben-cor-dc01.ad.litoralcafe.mx A || true)
+  # Recién reanudadas, cada lado puede tener en caché el fallo de cuando el
+  # otro estaba pausado: se vacía la caché y se reintenta hasta ~45 s.
+  ssh_xalapa sudo -n rndc flush >/dev/null 2>&1 || true
+  ansible -i "$INV_C" ben-cor-dc01 -m ansible.windows.win_shell -a 'Clear-DnsServerCache -Force' \
+    >/dev/null 2>&1 || true
+  for _ in $(seq 1 15); do
+    r=$(ssh_xalapa dig +short @127.0.0.1 ben-cor-dc01.ad.litoralcafe.mx A || true)
+    [[ "$r" == 10.10.49.10 ]] && break; sleep 3
+  done
   if [[ "$r" == 10.10.49.10 ]]; then echo "Xalapa -> Córdoba: ben-cor-dc01.ad.litoralcafe.mx = $r"; else
     aviso "Xalapa no resuelve ben-cor-dc01.ad.litoralcafe.mx (obtuvo: '${r}')"; fallos=$((fallos + 1)); fi
-  r=$(ansible -i "$INV_C" ben-cor-dc01 -o -m ansible.windows.win_shell \
-      -a '(Resolve-DnsName hq-xal-idp01.int.litoralcafe.mx -Type A -Server 127.0.0.1 -DnsOnly).IPAddress' 2>&1 || true)
+  for _ in $(seq 1 15); do
+    r=$(ansible -i "$INV_C" ben-cor-dc01 -o -m ansible.windows.win_shell \
+        -a '(Resolve-DnsName hq-xal-idp01.int.litoralcafe.mx -Type A -Server 127.0.0.1 -DnsOnly).IPAddress' 2>&1 || true)
+    [[ "$r" == *10.10.1.11* ]] && break; sleep 3
+  done
   if [[ "$r" == *10.10.1.11* ]]; then echo "Córdoba -> Xalapa: hq-xal-idp01.int.litoralcafe.mx = 10.10.1.11"; else
     aviso "Córdoba no resuelve hq-xal-idp01.int.litoralcafe.mx: $r"; fallos=$((fallos + 1)); fi
 
@@ -368,11 +379,14 @@ cmd_inventario() {
 cmd_up() {
   local f inicio=$SECONDS
   preflight
+  local t resumen=""
   for f in $FASES; do
     declare -F "fase_$f" >/dev/null || error "Fase desconocida: $f"
+    t=$SECONDS
     "fase_$f"
+    resumen+="$(printf '\n  %-10s %3d min %02d s' "$f" $(((SECONDS - t) / 60)) $(((SECONDS - t) % 60)))"
   done
-  log "make up terminado en $(((SECONDS - inicio) / 60)) min $(((SECONDS - inicio) % 60)) s."
+  log "make up terminado en $(((SECONDS - inicio) / 60)) min $(((SECONDS - inicio) % 60)) s.${resumen}"
 }
 
 descartar_pausa() {
