@@ -23,6 +23,44 @@ zabbix_alert_severidad_min: warning
 zabbix_admin_grupos: [Zabbix administrators, Internal]
 zabbix_admin_rol: Super admin role
 
+# --- Ruido de servicios Windows ---------------------------------------------
+# La plantilla Windows avisa (Average, con correo) de todo servicio automático
+# detenido. Algunos de Windows Server arrancan por demanda o terminan solos y
+# dan falsos "is not running". Se excluyen con el macro de host
+# {$SERVICE.NAME.NOT_MATCHES} = lista de fábrica de la plantilla (7.0) + extra.
+zabbix_windows_servicios_fabrica:
+  - 'RemoteRegistry'
+  - 'MMCSS'
+  - 'gupdate'
+  - 'SysmonLog'
+  - 'clr_optimization_v.+'
+  - 'sppsvc'
+  - 'gpsvc'
+  - 'Pml Driver HPZ12'
+  - 'Net Driver HPZ12'
+  - 'MapsBroker'
+  - 'IntelAudioService'
+  - 'Intel\(R\) TPM Provisioning Service'
+  - 'dbupdate'
+  - 'DoSvc'
+  - 'CDPUserSvc_.+'
+  - 'WpnUserService_.+'
+  - 'OneSyncSvc_.+'
+  - 'WbioSrvc'
+  - 'BITS'
+  - 'tiledatamodelsvc'
+  - 'GISvc'
+  - 'ShellHWDetection'
+  - 'TrustedInstaller'
+  - 'TabletInputService'
+  - 'CDPSvc'
+  - 'wuauserv'
+  - 'edgeupdate'
+  - 'cbdhsvc_.+'
+# AppXSvc: despliegue de apps por demanda. InventorySvc: inventario de
+# compatibilidad, inicio retrasado que termina solo. Ninguno da servicio.
+zabbix_windows_servicios_ignorar: [AppXSvc, InventorySvc]
+
 # --- Secretos ---------------------------------------------------------------
 # zabbix_db_password y zabbix_admin_password NO tienen valor por defecto: se
 # cargan desde este archivo (fuera de Git) y el rol se detiene si falta.

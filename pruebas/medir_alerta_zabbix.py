@@ -17,8 +17,10 @@
 
 Requiere el laboratorio levantado (make up): API en 127.0.0.1:18012 y, para el
 buzón, el inventario de Coatepec con su known_hosts (.secrets/lab/).
-Todas las marcas de tiempo son epoch UTC: el anfitrión y las VMs sincronizan
-por NTP (systemd-timesyncd / w32time).
+Todas las marcas de tiempo son epoch UTC en el reloj de hq-xal-mon01 (el de
+Zabbix). T0 y T2 se toman en el anfitrión y se corrigen con el desfase medido
+contra hq-xal-mon01 al empezar (el anfitrión puede no tener NTP). El buzón
+usa el reloj de ben-coa-mail01, que sincroniza por NTP igual que mon01.
 """
 import argparse
 import datetime
@@ -77,6 +79,15 @@ def ansible(inventario, host, modulo, argumentos, become=False):
     if r.returncode != 0:
         raise SystemExit(f"Falló: {shlex.join(cmd)}\n{r.stdout}{r.stderr}")
     return r.stdout
+
+
+def desfase_mon01():
+    """Segundos que hq-xal-mon01 va por delante del anfitrión (punto medio del ida y vuelta)."""
+    antes = time.time()
+    salida = ansible(INV_C, "hq-xal-mon01", "ansible.builtin.command", "date -u +%s.%N")
+    despues = time.time()
+    remoto = float(salida.split("(stdout)", 1)[-1].strip().split()[-1])
+    return round(remoto - (antes + despues) / 2, 1)
 
 
 def hora(t):
@@ -168,11 +179,23 @@ def prueba(host, modo, con_correo, limite):
     abiertos = z.llamar("problem.get", {"hostids": hostid, "search": {"name": TRIGGER}, "output": ["eventid"]})
     if abiertos:
         raise SystemExit(f"{host} ya tiene abierto '{TRIGGER}'; espera a que se recupere antes de medir.")
-    r = {"host": host, "modo": modo}
+    r = {"host": host, "modo": modo, "desfase_mon01_s": desfase_mon01()}
+    print(f"Reloj de hq-xal-mon01 respecto al anfitrión: {r['desfase_mon01_s']:+} s (se compensa)")
+    ahora = lambda: time.time() + r["desfase_mon01_s"]  # noqa: E731
 
     print(f"[1/4] Deteniendo {'la VM' if modo == 'vm' else 'Zabbix Agent 2'} en {host}...")
     accion_agente(host, modo, detener=True)
-    r["t0_caida"] = time.time()
+    r["t0_caida"] = ahora()
+    try:
+        medir(z, host, hostid, modo, con_correo, limite, r, ahora)
+    except BaseException:
+        if "t3_levantado" not in r:
+            print(f"\nPrueba interrumpida: levantando de nuevo {'la VM' if modo == 'vm' else 'el agente'}...")
+            accion_agente(host, modo, detener=False)
+        raise
+
+
+def medir(z, host, hostid, modo, con_correo, limite, r, ahora):
     print(f"      T0 = {hora(r['t0_caida'])}")
 
     def problema():
@@ -201,7 +224,7 @@ def prueba(host, modo, con_correo, limite):
 
     print(f"[4/4] Levantando de nuevo {'la VM' if modo == 'vm' else 'el agente'}...")
     accion_agente(host, modo, detener=False)
-    r["t3_levantado"] = time.time()
+    r["t3_levantado"] = ahora()
 
     def recuperacion():
         ev2 = z.llamar("event.get", {"eventids": r["problem_eventid"], "output": ["r_eventid"]})
@@ -257,4 +280,4 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        sys.exit("\nInterrumpido: revisa que el agente/VM haya vuelto a levantarse.")
+        sys.exit("\nInterrumpido.")

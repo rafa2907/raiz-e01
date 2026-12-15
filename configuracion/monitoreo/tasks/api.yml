@@ -118,6 +118,20 @@
         media_type: Email
     state: present
 
+- name: API | servicios Windows que no deben alertar (por demanda)
+  community.zabbix.zabbix_hostmacro:
+    host_name: "{{ item.name }}"
+    macro_name: "{$SERVICE.NAME.NOT_MATCHES}"
+    macro_value: >-
+      ^(?:{{ (zabbix_windows_servicios_fabrica
+      + zabbix_windows_servicios_ignorar) | join('|') }})$
+    state: present
+  loop: >-
+    {{ zabbix_monitored_hosts
+       | selectattr('templates', 'contains', zabbix_plantilla_windows) }}
+  loop_control:
+    label: "{{ item.name }}"
+
 # --- Host de fábrica duplicado ---------------------------------------------
 - name: API | eliminar el host de fábrica {{ zabbix_host_fabrica }}
   community.zabbix.zabbix_host:
