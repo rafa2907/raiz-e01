@@ -140,40 +140,40 @@ scripts/
 | Agente Zabbix Linux y Windows | Cubierto y verificado en los nodos de C |
 | Bases cifradas en Drive con hashes | Cubierto y verificado |
 | `ben-hua-srv01` `10.10.33.10/16` | Cubierto y verificado |
-| `ben-cor-dc01` `10.10.49.10/16`, AD DS + DNS | Cubierto y verificado (salvo reenvío a Xalapa, P7) |
+| `ben-cor-dc01` `10.10.49.10/16`, AD DS + DNS | Cubierto y verificado, incluido el reenvío DNS con Xalapa (P7) |
 | NTP | Cubierto y verificado |
 | Secretos fuera de Git | Cubierto y verificado |
 | Idempotencia `changed=0` | Cubierto y verificado |
-| Alertas por correo de Zabbix | En código (P1); falta verificarlo en vivo con `make up` |
+| Alertas por correo de Zabbix | Verificado en vivo (P1): Problem → correo en el buzón de `rsolis` |
 
 ## 6. Pendientes del bloque C
 
 | # | Pendiente | Detalle |
 |---|---|---|
-| P1 | Alertas SMTP — **en código** | `tasks/api.yml`: medio `Email` de fábrica habilitado hacia `10.10.17.10:25` (sin auth, conserva las plantillas), `Admin` con `rsolis@litoralcafe.mx` (grupos y rol actuales) y acción `RAIZ alertas por correo` (severidad ≥ warning, problema y recuperación). Falta verificarlo en vivo y la prueba E2E con B. |
-| P2 | Host de fábrica `Zabbix server` — **en código** | `tasks/api.yml` lo elimina por API (`zabbix_host_fabrica`); `hq-xal-mon01` ya tiene `Zabbix server health`. Falta verificarlo en vivo. |
+| P1 | Alertas SMTP — **en código** | `tasks/api.yml`: medio `Email` de fábrica habilitado hacia `10.10.17.10:25` (sin auth, conserva las plantillas), `Admin` con `rsolis@litoralcafe.mx` (grupos y rol actuales) y acción `RAIZ alertas por correo` (severidad ≥ warning, problema y recuperación). **Verificado 2026-12-15:** agente de `ben-hua-srv01` detenido → Problem en 225 s, correo firmado con DKIM en `Maildir` de `rsolis` 1.1 s después, *Resolved* 55.6 s tras levantarlo (`pruebas/resultados/zabbix_tiempos_ben-hua-srv01_20261215_084246.json`, runbook §6 y §10). |
+| P2 | Host de fábrica `Zabbix server` — **verificado** | `tasks/api.yml` lo elimina por API (`zabbix_host_fabrica`); `hq-xal-mon01` ya tiene `Zabbix server health`. **Verificado 2026-12-15** por API: `host.get` de `Zabbix server` vacío; `hq-xal-mon01` con *Linux by Zabbix agent* + *Zabbix server health*. |
 | P3 | Documentación propia desactualizada | `docs/as-built-cordoba-huatusco-monitoreo.md`, `docs/runbook-cordoba-huatusco-monitoreo.md`, `aprovisionamiento/laboratorio/ben-cor-lab.md`, `configuracion/monitoreo/README.md`, `configuracion/monitoreo/notas-zabbix.md` (IP `10.10.1.20`, `hosts_raiz.json`, `provisionar_lab.sh`, `cor.int`). `windows/setup-ben-cor-dc01.ps1` obsoleto. |
 | P4 | Base WS2025 sin sysprep | El SID del dominio salió del SID de la base: otro Windows restaurado de `raiz-base-ws2025` no podría unirse. Reconstruir con sysprep antes de crear servidores miembro. |
 | P5 | Windows Installer en el DC | `msiexec` colgado y eventos `WindowsWcpOtherFailure3`. Reparar (`DISM /RestoreHealth`, `sfc /scannow`) si se instala otro MSI. |
 | P6 | IP de `nube-app01` | Zabbix la registra en `10.10.240.1` (`red-y-vms.yml: nube_app_target`) y `principal.yml` dice `10.20.1.10`. Confirmar con D (agente por WireGuard). |
-| P7 | Reenvío DNS DC ↔ Xalapa | Configurado (`int.litoralcafe.mx` → `10.10.1.11`) pero sin probar: `hq-xal-idp01` está en `/24` y no hay ruta de regreso. Probar tras alinear `/16`. |
+| P7 | Reenvío DNS DC ↔ Xalapa — **verificado** | Ida y vuelta con `/16`: Xalapa resuelve `*.ad.litoralcafe.mx` por `static-stub` → `10.10.49.10` (sin pasar por los reenviadores globales, `9aee1e0`) y el DC reenvía `int.litoralcafe.mx` → `10.10.1.11`. Lo comprueba la verificación de `make up` (vacía cachés y reintenta, `ca8c724`): `pruebas/resultados/make-up-verificar-2026-12-15-0817.log`. |
 | P8 | Reconstruir bases (menor) | `commit: 532c5b6+cambios` en `bases.yml`; la base Debian aún no trae `systemd-timesyncd` precargado. |
 
 ## 7. Checklist de integración
 
 Antes de fusionar:
 
-- [x] P1 y P2 en código (alertas por correo; host `Zabbix server`). Verificar en vivo con `make up`.
+- [x] P1 y P2 en código y verificados en vivo (2026-12-15).
 - [ ] P3: documentación de C alineada con esta rama.
-- [ ] `lab-c-up` con `changed=0` en la rama de integración.
+- [x] `lab-c-up` con `changed=0` en la rama de integración (`make-up-verificar-2026-12-15-0817.log`).
 
 Con el equipo (estado en `feat/integracion-unificada`):
 
 - [x] **A:** `/16` en toda `raiz-lan`: `principal.yml` (`lab_prefijo: 16`),
       `control-xalapa.py` (`DEFAULT_LAN_PREFIX = 16`), `coatepec_vbox.sh` y
       `red-y-vms.yml`.
-- [ ] **A:** reenvío `ad.litoralcafe.mx` → `10.10.49.10` y vuelta (P7): el
-      código está en ambos lados; lo prueba `make up` en su verificación final.
+- [x] **A:** reenvío `ad.litoralcafe.mx` → `10.10.49.10` y vuelta (P7):
+      verificado por `make up` el 2026-12-15.
 - [x] **Puertos NAT:** `ben-coa-nas01` pasa de 2212 a 2214 (2212 es de
       `hq-xal-mon01`). `make lab-preflight` rechaza cualquier VM encendida con
       un puerto del plan que no le corresponde (incluido `hq-xal-ws01`, que
@@ -181,7 +181,8 @@ Con el equipo (estado en `feat/integracion-unificada`):
 - [x] **`10.10.1.20` → `10.10.1.12`** en correo (`mail_trusted_networks`),
       portal (`portal.env.j2`, `compose.yaml`, `.env.example`) y documentos
       vigentes.
-- [ ] **B:** alerta E2E de Zabbix por el relay de Coatepec (P1), en vivo.
+- [x] **B:** alerta E2E de Zabbix por el relay de Coatepec (P1), en vivo
+      (2026-12-15, firmada con DKIM `raiz2026`).
 - [ ] **D:** IP de `nube-app01` (P6), ruta WireGuard y FQDN/IP de Portal y
       Tienda en `configuracion/vars/integracion.yml` (`raiz_nube_servicios`).
 - [ ] **A/B:** agentes en `hq-xal-idp01` (`zabbix_xalapa` de A),

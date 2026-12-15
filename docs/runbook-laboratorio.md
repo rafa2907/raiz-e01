@@ -251,3 +251,100 @@ su responsable): RAM/CPU/disco/puerto 2211 de Xalapa (`control-xalapa.py`),
 RAM/CPU/disco y espera de SSH de 120 s de Coatepec (`coatepec_vbox.sh`), y en
 el orquestador las esperas de la verificación (SSH de Xalapa 120 s, revisión
 de reloj 60 s, DNS cruzado 45 s) y la RAM mínima de 8192 MB.
+
+## 10. Observación en vivo de alertas y diagnósticos rápidos
+
+### Accesos SSH (desde la raíz del repositorio)
+
+Llaves y `known_hosts` fuera de Git; la huella del host se verifica siempre
+(`StrictHostKeyChecking`), nunca se acepta a ciegas.
+
+```bash
+# hq-xal-mon01 (C) — Zabbix
+ssh -i .secrets/lab-c/ssh/raiz_lab_ed25519 -o IdentitiesOnly=yes \
+    -o UserKnownHostsFile=.secrets/lab-c/known_hosts -o HostKeyAlgorithms=ssh-ed25519 \
+    -p 2212 ansible@127.0.0.1
+
+# ben-hua-srv01 (C)
+ssh -i .secrets/lab-c/ssh/raiz_lab_ed25519 -o IdentitiesOnly=yes \
+    -o UserKnownHostsFile=.secrets/lab-c/known_hosts -o HostKeyAlgorithms=ssh-ed25519 \
+    -p 2233 ansible@127.0.0.1
+
+# ben-coa-mail01 (B) — correo
+ssh -i .secrets/ssh/raiz_nube_ed25519 -o IdentitiesOnly=yes \
+    -o UserKnownHostsFile=.secrets/lab/known_hosts_coatepec -o StrictHostKeyChecking=yes \
+    -p 2213 orison@127.0.0.1
+
+# hq-xal-idp01 (A) — DNS, LDAP, Keycloak (o: ./aprovisionamiento/lab/xalapa-vm.sh ssh)
+ssh -i ~/.local/state/raiz-e01/xalapa/ansible_ed25519 -o IdentitiesOnly=yes \
+    -o GlobalKnownHostsFile=/dev/null \
+    -o UserKnownHostsFile=$HOME/.local/state/raiz-e01/xalapa/known_hosts \
+    -p 2211 ansible@127.0.0.1
+```
+
+Los cuatro usuarios tienen `sudo` sin contraseña. `ben-coa-nas01` es igual
+que `ben-coa-mail01` con `-p 2214`. Si la VM está pausada, SSH no responde:
+`make lab-estado`.
+
+### Logs en tiempo real (dos terminales)
+
+```bash
+# Terminal 1 — servidor Zabbix (ojo: la ruta es zabbix-server, no zabbix)
+ssh <opciones de hq-xal-mon01> 'sudo tail -F /var/log/zabbix-server/zabbix_server.log'
+
+# Terminal 2 — correo. ben-coa-mail01 no tiene /var/log/mail.log (sin
+# rsyslog): Postfix, OpenDKIM y Dovecot escriben en journald, en UTC.
+ssh <opciones de ben-coa-mail01> 'sudo journalctl -f -o short-iso \
+    -t postfix/smtpd -t postfix/qmgr -t postfix/local -t opendkim'
+```
+
+Qué se ve en cada uno durante una caída:
+
+| Momento | `zabbix_server.log` (mon01) | journal de `ben-coa-mail01` |
+|---------|-----------------------------|-----------------------------|
+| Caída del agente (T0 + ~1 min) | `temporarily disabling Zabbix agent checks on host "ben-hua-srv01": interface unavailable` | — |
+| Problem (T0 + ~3–4 min) | Nada: los envíos, buenos o fallidos, no se escriben aquí (ver *Reports → Action log*) | `connect from unknown[10.10.1.12]` |
+| Firma y entrega (≈ 1 s después) | — | `DKIM-Signature field added (s=raiz2026, d=litoralcafe.mx)` → `from=<monitoreo@litoralcafe.mx>` → `to=<rsolis@litoralcafe.mx>, relay=local, … status=sent (delivered to maildir)` |
+| Recuperación | `enabling Zabbix agent checks on host …: interface became available` | Segundo correo igual (asunto `Resolved …`) |
+
+Para provocar la caída a la vista del profesor, en una tercera terminal:
+
+```bash
+python3 pruebas/medir_alerta_zabbix.py prueba ben-hua-srv01   # mide y levanta el agente al final
+# o a mano, dentro de ben-hua-srv01:  sudo systemctl stop zabbix-agent2  (y luego start)
+```
+
+### Qué mostrar en la interfaz web de Zabbix
+
+`http://127.0.0.1:18012/zabbix`, usuario `Admin`.
+
+1. **Monitoring → Problems.** Filtrar por host `ben-hua-srv01`. A los 3–4
+   min aparece *Linux: Zabbix agent is not available (for 3m)*, severidad
+   *Average*. La columna **Actions** muestra un icono de sobre: al pasar el
+   cursor, el correo a `rsolis@litoralcafe.mx` con estado *Sent*.
+2. **Reports → Action log.** Una fila por envío: hora, acción
+   *RAIZ alertas por correo*, medio *Email*, destinatario, estado (*Sent* /
+   *Failed* con el error) e intentos. Es la prueba del envío del lado de Zabbix.
+3. **Alerts → Actions → Trigger actions → RAIZ alertas por correo.** Condición
+   (severidad ≥ Warning), operación (enviar a Admin por Email) y operación de
+   recuperación.
+4. **Alerts → Media types → Email.** Servidor `10.10.17.10:25`, remitente
+   `monitoreo@litoralcafe.mx`, 3 intentos cada 10 s.
+5. **Monitoring → Latest data**, host `ben-hua-srv01`, ítem
+   *Zabbix agent availability*: pasa a 0 y explica la espera de 3 minutos.
+6. En el buzón (prueba de entrega): `ssh <opciones de ben-coa-mail01> 'sudo ls -lt /home/rsolis/Maildir/new | head -3'`.
+
+### Errores probables en vivo
+
+| Síntoma | Causa | Arreglo inmediato |
+|---------|-------|-------------------|
+| Host en rojo y SSH no responde | VM pausada por RAM (`savestate`) | `make lab-estado`; `make lab-reanudar` (ajusta el reloj al reanudar). Vuelve a verde en 1–2 min |
+| *Action log*: `Failed … cannot connect to SMTP server "10.10.17.10"` | `ben-coa-mail01` pausada o apagada | Reanudarla (`make lab-reanudar`). Zabbix solo reintenta 3 veces en 30 s: para el correo, repetir la caída |
+| Journal: `NOQUEUE: reject: RCPT … Relay access denied` | `10.10.1.12` no está en `mynetworks` | Comprobar con `/usr/sbin/postconf -h mynetworks` (debe incluir `10.10.1.12/32`); reaplicar el rol de B: `make coatepec-up` |
+| Horas que no cuadran, apt "Signature … not-after", Kerberos falla | Reloj de una VM reanudada | `make lab-reanudar` o la fase de la VM (`RAIZ_FASES=huatusco make up`): los roles lo corrigen si difiere > 60 s |
+| "Ya paré el agente y no pasa nada" | Normal: el disparador exige **3 min** sin respuesta (medido: 3 min 10 s – 3 min 45 s) | Esperar; mostrar mientras tanto *Latest data* (paso 5) |
+| El script dice que ya hay un problema abierto | Prueba anterior sin recuperar | Esperar al *Resolved* (≈ 1 min tras levantar el agente) |
+| Correo en *Sent* pero no en `Maildir/new` | Ya lo movió un cliente IMAP a `cur/` | `sudo ls -lt /home/rsolis/Maildir/cur | head` |
+
+Si hay que intervenir a mano durante el simulacro, se declara en voz alta
+(regla del simulacro) y se anota aquí como deuda técnica.
