@@ -38,6 +38,13 @@
       - type: host_metadata
         operator: like
         value: RAIZ-
+      # Solo de respaldo: los nodos del registro estático quedan fuera. Si no,
+      # cada reinicio del agente los vuelve a meter en RAIZ-Autoregistro y la
+      # tarea anterior los saca (no idempotente).
+      - type: host_name
+        operator: does not match
+        value: >-
+          ^({{ zabbix_monitored_hosts | map(attribute='name') | join('|') }})$
       - type: host_metadata
         operator: like
         value: "{{ item.so }}"
