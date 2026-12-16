@@ -7,7 +7,7 @@
 El portal de trazabilidad debe estar disponible públicamente por HTTPS para el importador neerlandés y conectado de forma segura al laboratorio (`10.10.0.0/16`) sin traslapes de IP.
 
 ## Opciones consideradas
-1. **Microsoft Azure for Students (IaaS VM `Standard_B1s` + Storage Account LRS)**
+1. **Microsoft Azure for Students (IaaS VM `Standard_B2als_v2` + Storage Account LRS; `Standard_B1s` descartada por política)**
 2. **AWS Academy**
 
 ## Criterios de comparación

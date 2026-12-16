@@ -1,22 +1,28 @@
 # Guía de Integración Final del Equipo (A, B, C y D)
 
-1. **Clonar y preparar secretos locales:**
+1. **Preparar entorno y secretos locales:**
    ```bash
+   make deps
    make secrets
    ```
-2. **Integrante A (HQ-XAL — Keycloak / OIDC PKCE S256 / DNS):**
-   - En `inventario/group_vars/all/directorio.yml`, registrar las URLs reales de `portal-trazabilidad` y `tienda` (sin comodines, PKCE `S256` obligatorio).
-   - Callbacks HTTPS exactos del portal en la nube:
-     - `https://trazabilidad.<IP-guiones>.sslip.io/auth/callback`
-     - `https://tienda.<IP-guiones>.sslip.io/tienda/callback`
-   - Pasar `oidc_enabled=true`, `oidc_issuer_url`, `oidc_client_secret` y `oidc_tienda_client_secret` al despliegue de nube; Ansible copiará automáticamente `pki/ca.crt` si existe en el nodo de control.
-3. **Integrante B (BEN-COA — Correo / NAS RAID 5 / Respaldos):**
-   - Conectar al túnel WireGuard usando `.secrets/wireguard/wg-raiz-lab.conf` (`10.10.240.2/24`).
-   - Recolectar respaldos de `10.10.240.1:/var/backups/raiz-trazabilidad/` o del contenedor Blob `respaldos-trazabilidad`.
-4. **Integrante C (BEN-COR / BEN-HUA — Virtualización / Zabbix):**
-   - Alinear la IP de Zabbix (`10.10.1.20` en `monitoreo/defaults/main.yml` vs `10.10.1.12` en `principal.yml`) y las subredes de Córdoba/Huatusco (`10.10.49.x`/`10.10.33.x` vs `10.10.30.x`).
-   - Registrar el host `nube-app01` (`10.10.240.1:10050`) en Zabbix Server.
-5. **Validación de sintaxis de todo el equipo:**
+2. **Matriz de IPs y servicios unificados:**
+   - `hq-xal-idp01` (`10.10.1.11`): BIND DNS, OpenLDAP, Keycloak (`https://sso.litoralcafe.mx/realms/litoralcafe`), PKI (`pki/ca.crt`).
+   - `hq-xal-mon01` (`10.10.1.12`): Zabbix Server 7.0 (`http://127.0.0.1:18012/zabbix`), alertas SMTP vía `ben-coa-mail01`.
+   - `ben-coa-mail01` (`10.10.17.10`): Postfix, Dovecot, OpenDKIM (`raiz2026`), buzón de alertas `rsolis@litoralcafe.mx`.
+   - `ben-coa-nas01` (`10.10.17.11`): NAS RAID 5 (Samba/NFSv4) + `zabbix-agent2`.
+   - `ben-hua-srv01` (`10.10.33.10`): Nodo Huatusco + `zabbix-agent2`.
+   - `ben-cor-dc01` (`10.10.49.10`): Windows Server 2025 AD DS (`ad.litoralcafe.mx`) + `zabbix-agent2`.
+   - `nube-app01` (`10.20.1.10` / túnel `10.10.240.1`): Portal + Tienda (FastAPI, PG 16, Caddy 2 HTTPS), `zabbix-agent2` ligado a `10.10.240.1:10050`.
+3. **Flujo integrado de despliegue y sincronización SSO:**
+   ```bash
+   make up              # Levanta Xalapa -> Coatepec -> DKIM -> Huatusco/Monitoreo -> Córdoba
+   make nube-up         # Aprovisiona Azure y configura Portal + Tienda + WireGuard
+   sudo make lab-vpn    # Activa WireGuard en el laboratorio y rutas en hq-xal-mon01
+   make nube-sso-sync   # Sincroniza secretos y orígenes HTTPS en Keycloak y nube
+   make nube-validate   # Valida HTTPS, SHA-256 y métricas
+   make nube-backup     # Respaldo PG + --restore-test + subida a Azure Blob
+   ```
+4. **Validación estática y de portabilidad:**
    ```bash
    make check-all
    ```

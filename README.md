@@ -97,15 +97,21 @@ make local-down
 # 2. Desplegar en Azure desde entorno vacío (requiere az login)
 make nube-up
 
-# 3. Validar HTTPS, integridad SHA-256 y ejecutar pruebas de carga
+# 3. Validar HTTPS, integridad SHA-256, respaldos y pruebas de carga
 make nube-validate
+make nube-backup
 make nube-loadtest
 
-# 4. Destruir toda la infraestructura en nube y guardar evidencia
+# 4. Conectar túnel WireGuard y sincronizar SSO Keycloak <-> Nube
+sudo make lab-vpn
+make nube-sso-sync
+
+# 5. Destruir toda la infraestructura en nube y guardar evidencia
 make nube-destroy
 
-# 5. Auditar que no existan secretos en Git
-make audit-secrets
+# 6. Auditar secretos, portabilidad entre redes y sintaxis completa
+make check-red
+make check-all
 
 # Laboratorio local completo en VirtualBox (A, B y C), desde cero
 make deps && make lab-preparar && make up

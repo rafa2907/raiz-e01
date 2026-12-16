@@ -2,6 +2,8 @@
 Address = 10.10.240.1/24
 ListenPort = 51820
 PrivateKey = {{ wg_server_priv }}
+PostUp = iptables -t nat -A POSTROUTING -o wg0 -j MASQUERADE
+PostDown = iptables -t nat -D POSTROUTING -o wg0 -j MASQUERADE
 
 [Peer]
 # Laboratorio RAIZ (HQ-XAL / Operador)

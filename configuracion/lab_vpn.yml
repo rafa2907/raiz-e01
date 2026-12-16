@@ -11,6 +11,14 @@
         update_cache: true
         cache_valid_time: 3600
 
+    - name: Habilitar reenvío IPv4 para enrutar hacia el túnel wg-raiz
+      ansible.posix.sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        sysctl_set: true
+        state: present
+        reload: true
+
     - name: Copiar configuración wg-raiz-lab.conf a /etc/wireguard/wg-raiz.conf
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../.secrets/wireguard/wg-raiz-lab.conf"
@@ -18,9 +26,16 @@
         owner: root
         group: root
         mode: "0600"
+      notify: Reiniciar wg-raiz
 
     - name: Habilitar e iniciar wg-quick@wg-raiz
       ansible.builtin.systemd:
         name: wg-quick@wg-raiz
         enabled: true
         state: started
+
+  handlers:
+    - name: Reiniciar wg-raiz
+      ansible.builtin.systemd:
+        name: wg-quick@wg-raiz
+        state: restarted

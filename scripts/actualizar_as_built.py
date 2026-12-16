@@ -36,25 +36,36 @@ Actualizado automáticamente desde OpenTofu el `{now}`.
 | :--- | :--- |
 | **Grupo de recursos** | `{val("resource_group_name")}` |
 | **Región** | `{val("location")}` |
-| **VM / Hostname** | `{val("vm_name")}` (`nube-app01`) |
+| **VM / Tamaño / SO** | `{val("vm_name")}` (`nube-app01`, `Standard_B2als_v2`, Debian 13) |
 | **IP Pública** | `{val("vm_public_ip")}` |
 | **IP Privada (VNet 10.20.0.0/16)** | `{val("vm_private_ip")}` |
-| **URL Pública HTTPS** | {val("portal_https_url")} |
+| **URL Pública Portal HTTPS** | {val("portal_https_url")} |
+| **URL Pública Tienda HTTPS** | {val("tienda_https_url")} |
 | **FQDN Azure** | `{val("azure_fqdn")}` |
 | **Endpoint WireGuard** | `{val("vpn_endpoint")}` |
 | **IP Túnel Nube / Lab** | `{val("vpn_cloud_tunnel_ip")}` / `{val("vpn_lab_tunnel_ip")}` |
 | **Storage Account (Respaldos)** | `{val("storage_account_name")}` |
 | **Contenedor Blob** | `{val("storage_container_name")}` |
+| **Etiquetas obligatorias** | `proyecto=raiz`, `equipo=e01`, `sitio=NUBE`, `responsable=zS24013088`, `expira=2026-12-20` |
 
 ## 2. Servicios en ejecución (`nube-app01`)
 
 | Contenedor / Servicio | Imagen / Tecnología | Red / Puerto |
 | :--- | :--- | :--- |
 | `portal-proxy` | `caddy:2-alpine` | `80/tcp`, `443/tcp` (HTTPS automático Let's Encrypt) |
-| `portal-app` | `FastAPI + Gunicorn/Uvicorn` | Interno `8000/tcp` |
+| `portal-app` | `FastAPI + Gunicorn/Uvicorn` | Interno `8000/tcp` (OIDC PKCE `S256` + `/tienda` + `/metrics`) |
 | `portal-db` | `postgres:16-alpine` | Interno `5432/tcp` (solo `backend_net`) |
-| `zabbix-agent` | `zabbix-agent2:alpine-7.0-latest` | `10050/tcp` (filtrado por UFW a `wg0`) |
-| `wg-quick@wg0` | WireGuard | `51820/udp` (`10.10.240.1/24`) |
+| `zabbix-agent` | `zabbix-agent2:alpine-7.0-latest` | `10.10.240.1:10050/tcp` (ligado exclusivamente a `wg0`) |
+| `wg-quick@wg0` | WireGuard | `51820/udp` (`10.10.240.1/24`, NAT `MASQUERADE` hacia lab) |
+
+## 3. Resumen de costos en Azure for Students
+
+| Recurso | Estimado mensual | Costo tras `make nube-destroy` |
+| :--- | :--- | :--- |
+| VM `Standard_B2als_v2` (2 vCPU, 4 GB RAM) | ~$15.00 – $20.00 USD/mes | **$0.00 USD** |
+| Disco `StandardSSD_LRS` (30 GB) | ~$2.40 USD/mes | **$0.00 USD** |
+| IP Pública Estática (`Standard`) | ~$3.60 USD/mes | **$0.00 USD** |
+| Storage Account LRS (`respaldos-trazabilidad`) | < $0.10 USD/mes | **$0.00 USD** |
 """
     AS_BUILT.write_text(content, encoding="utf-8")
     print(f"As-built actualizado en {AS_BUILT}")

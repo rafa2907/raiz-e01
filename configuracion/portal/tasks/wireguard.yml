@@ -29,3 +29,28 @@
     mode: "0600"
   delegate_to: localhost
   become: false
+
+- name: Asegurar directorio drop-in de systemd para Docker tras WireGuard
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Esperar a wg-quick@wg0 antes de iniciar Docker en reinicios
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/wait-wireguard.conf
+    content: |
+      [Unit]
+      After=wg-quick@wg0.service
+      Wants=wg-quick@wg0.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_wg_dropin
+
+- name: Recargar systemd si cambió el drop-in de Docker
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: docker_wg_dropin.changed
