@@ -31,7 +31,7 @@ VirtualBox y Ansible se instalan según sus instrucciones oficiales antes de `ma
 
 ### Primera ejecución en otra máquina
 
-Las bases Debian y Windows de Integrante están cifradas y no incluyen sus claves en este repositorio público. Para restaurarlas, un integrante debe entregar por un canal privado el archivo completo `lab-c.tar` con `.secrets/lab-c/`. No lo subas a Git ni pegues sus contenidos en un chat. Impórtalo **antes** de `make lab-preparar`; si primero generas secretos locales, el script los conserva y no puede descifrar las bases del equipo:
+Las bases Debian y Windows están cifradas y no incluyen sus claves en este repositorio público. Para restaurarlas, un integrante debe entregar por un canal privado el archivo completo `lab-c.tar` con `.secrets/lab-c/`. No lo subas a Git ni pegues sus contenidos en un chat. Impórtalo **antes** de `make lab-preparar`; si primero generas secretos locales, el script los conserva y no puede descifrar las bases del equipo:
 
 ```bash
 cd ~/adminServ/raiz-e01
