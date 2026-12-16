@@ -15,16 +15,18 @@ VirtualBox con un solo comando, y guion del simulacro. La nube (D) va aparte
 
 ## 1. Comandos
 
-Todos desde la raíz del repositorio, sin pasos manuales intermedios:
+Con VirtualBox, Ansible y una fuente válida para las VMs de C ya preparados,
+ejecuta estos comandos desde la raíz del repositorio:
 
 ```bash
 make deps                     # una vez por anfitrión: paquetes apt y colecciones Ansible
 make lab-preflight            # herramientas, puertos NAT, disco, RAM y VMs ajenas en raiz-lan (no toca VMs)
+make lab-preparar             # prepara/valida bases y secretos o verifica ISOs antes de desplegar
 make up                       # crea/configura y verifica TODO: Xalapa -> Coatepec -> DKIM -> Huatusco/monitoreo -> Córdoba -> verificación
 make lab-verificar            # solo la verificación integral (≈ 4 min)
 make lab-estado               # estado de las 6 VMs, RAM libre y VMs pausadas
 make lab-reanudar             # reanuda las VMs pausadas por RAM (ajusta su reloj)
-make reconstruir CONFIRMAR_BORRADO_VM=SI   # preflight + destroy + up: prueba desde cero
+make reconstruir CONFIRMAR_BORRADO_VM=SI   # preflight + fuentes listas + destroy + up
 make destroy CONFIRMAR_BORRADO_VM=SI       # borra las VMs de A, B y C (no toca Azure)
 ```
 
@@ -37,6 +39,31 @@ RAIZ_FASES="huatusco cordoba verificar" make up 2>&1 | tee pruebas/resultados/ma
 Fases válidas para `RAIZ_FASES`: `xalapa coatepec dkim huatusco cordoba verificar`.
 Todas son idempotentes: repetir una fase ya aplicada no cambia nada
 (`changed=0`).
+
+`make up` comprueba las fuentes de Integrante C antes de la fase Xalapa.
+`make reconstruir` realiza la misma comprobación **antes de borrar**. Si la
+máquina no tiene bases cifradas compatibles ni las ISOs correctas, el comando
+se detiene sin modificar las VMs. `make lab-preparar` permite resolver esa
+dependencia con anticipación.
+
+En un clon nuevo, las claves privadas y contraseñas de las bases no vienen en
+Git. Para restaurar desde las bases, recibe del equipo el archivo completo
+`lab-c.tar` por un canal privado e impórtalo antes de generar secretos locales:
+
+```bash
+umask 077
+mkdir -p .secrets
+tar -xf ~/Descargas/lab-c.tar -C .secrets
+find .secrets/lab-c -type d -exec chmod 700 {} +
+find .secrets/lab-c -type f -exec chmod 600 {} +
+make lab-preparar
+```
+
+No guardes el archivo ni `.secrets/` en Git. Si el equipo no puede proporcionar
+ese paquete, descarga las ISOs oficiales definidas en `red-y-vms.yml` y
+`bases.yml` y prepara el laboratorio con `RAIZ_C_MODO=iso make lab-preparar`
+y `RAIZ_C_MODO=iso make up`. El modo `auto` usa bases compatibles y recurre a
+ISOs verificadas cuando las bases no corresponden a los secretos locales.
 
 **RAM.** Con 16 GB no caben las seis VMs a la vez. `make up` pausa con
 `savestate` las que cada fase no necesita (orden: nas, hua, mail, idp, dc;

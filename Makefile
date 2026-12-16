@@ -11,7 +11,7 @@ PORTAL_DIR := contenedores/portal
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
         nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy \
         deps deps-verificar up destroy reconstruir up-todo lab-preflight lab-verificar lab-estado \
-        lab-reanudar lab-inventario audit-secrets check-all
+        lab-preparar lab-reanudar lab-inventario audit-secrets check-all
 
 help: ## Muestra los comandos disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -158,17 +158,22 @@ nube-destroy: ## Destruye toda la infraestructura en Azure y guarda evidencia
 # la nube (D) va aparte con nube-up / nube-destroy.
 RAIZ_LAB := ./scripts/raiz-lab.sh
 
-up: ## Levanta y verifica TODO el laboratorio local: Xalapa -> Coatepec -> DKIM -> Huatusco/monitoreo -> Córdoba
+up: deps-verificar ## Levanta y verifica TODO el laboratorio local: Xalapa -> Coatepec -> DKIM -> Huatusco/monitoreo -> Córdoba
 	@$(RAIZ_LAB) up
 
 destroy: ## Borra el laboratorio local de A, B y C (CONFIRMAR_BORRADO_VM=SI); no toca Azure
 	@$(RAIZ_LAB) destroy
 
-reconstruir: ## preflight, destroy y up: prueba desde cero (CONFIRMAR_BORRADO_VM=SI)
-	@$(RAIZ_LAB) preflight && $(RAIZ_LAB) destroy && $(RAIZ_LAB) up
+reconstruir: deps-verificar ## valida insumos, preflight, destroy y up (CONFIRMAR_BORRADO_VM=SI)
+	@$(RAIZ_LAB) preflight && $(MAKE) --no-print-directory lab-c-preparar && \
+		CONFIRMAR_BORRADO_VM="$(CONFIRMAR_BORRADO_VM)" $(RAIZ_LAB) destroy && \
+		RAIZ_LAB_INPUTS_READY=SI $(RAIZ_LAB) up
 
 lab-preflight: ## Comprobaciones previas a make up sin tocar VMs
 	@$(RAIZ_LAB) preflight
+
+lab-preparar: deps-verificar ## Valida llaves y descarga/verifica bases o comprueba ISOs antes de crear o borrar VMs
+	@$(MAKE) --no-print-directory lab-c-preparar
 
 lab-verificar: ## Verificación integral del laboratorio local (por sede y DNS cruzado)
 	@$(RAIZ_LAB) verificar

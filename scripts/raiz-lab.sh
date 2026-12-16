@@ -379,6 +379,10 @@ cmd_inventario() {
 cmd_up() {
   local f inicio=$SECONDS
   preflight
+  if [[ "${RAIZ_LAB_INPUTS_READY:-}" != SI ]]; then
+    log "Validando secretos y fuentes de las VMs de Integrante C antes del despliegue."
+    "$MAKE_CMD" --no-print-directory lab-c-preparar
+  fi
   local t resumen=""
   for f in $FASES; do
     declare -F "fase_$f" >/dev/null || error "Fase desconocida: $f"

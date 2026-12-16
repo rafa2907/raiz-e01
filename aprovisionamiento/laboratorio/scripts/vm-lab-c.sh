@@ -14,6 +14,7 @@
 #                                      cifrada a la caché y borra la VM temporal
 #   vm-lab-c.sh bases-obtener [base...]   deja las bases en caché (baja de Drive)
 #   vm-lab-c.sh bases-verificar        comprueba el sha256 de la caché
+#   vm-lab-c.sh preparar               verifica secretos y fuentes antes de desplegar
 #   vm-lab-c.sh habilitadas            nombres de las VMs habilitadas (a,b)
 # Sin [vm...] se usan las VMs con `habilitada: true`; sin [base...], todas.
 #
@@ -113,7 +114,7 @@ leer_manifiesto() {
   python3 -I - "$MANIFIESTO" "$1" <<'PY'
 import shlex, sys, yaml
 b = ((yaml.safe_load(open(sys.argv[1])) or {}).get("bases") or {}).get(sys.argv[2]) or {}
-for k in ("archivo", "sha256", "ova_sha256", "drive_id", "llave_ansible"):
+for k in ("archivo", "sha256", "ova_sha256", "drive_id", "llave_ansible", "iso_sha256"):
     print(f"B_{k.upper()}={shlex.quote(str(b.get(k) or ''))}")
 PY
 }
@@ -766,6 +767,66 @@ cmd_bases_obtener() {
   return "$fallos"
 }
 
+# Prepara y valida todas las fuentes de C antes de iniciar o destruir VMs.
+# En modo auto/base, descarga y valida las bases solo si la llave local de
+# Ansible coincide con la que quedó dentro de la base Debian. Si una base no
+# sirve, auto exige la ISO correspondiente antes de permitir el despliegue.
+cmd_preparar() {
+  local base vm huella modo_base=1
+  local -A compatible=()
+  exigir_secretos "$LLAVE" "$LLAVE.pub" "$KNOWN" "$SEC/ansible_password" \
+    "$CLAVE_WIN" "$SEC/ad_safe_mode_password"
+
+  if [[ "$MODO" != iso ]]; then
+    eval "$(leer_vm raiz-base-debian13)"
+    eval "$(leer_manifiesto raiz-base-debian13)"
+    huella=$(ssh-keygen -lf "$LLAVE.pub" 2>/dev/null | awk '{print $2}')
+    if [[ -n "$B_LLAVE_ANSIBLE" && "$huella" != "$B_LLAVE_ANSIBLE" ]]; then
+      aviso "La llave local de Ansible no corresponde a las bases del equipo; se omite su descarga."
+      modo_base=0
+    else
+      for base in $(listar bases); do
+        eval "$(leer_vm "$base")"
+        eval "$(leer_manifiesto "$base")"
+        if obtener_base "$base" && base_compatible; then
+          compatible[$base]=si
+          log "$base: base y secretos compatibles."
+        else
+          compatible[$base]=no
+          modo_base=0
+          aviso "$base no se puede restaurar con los secretos actuales."
+        fi
+      done
+    fi
+  fi
+
+  for vm in $(listar habilitadas); do
+    eval "$(leer_vm "$vm")"
+    if [[ "$MODO" == base ]]; then
+      [[ "${compatible[$VM_BASE]:-no}" == si ]] ||
+        error "$vm requiere una base compatible. Importa el .secrets/lab-c/ original del equipo y ejecuta make lab-preparar."
+      log "$vm: lista para restaurarse desde $VM_BASE."
+      continue
+    fi
+    if [[ "$MODO" != iso && "${compatible[$VM_BASE]:-no}" == si ]]; then
+      log "$vm: lista para restaurarse desde $VM_BASE."
+      continue
+    fi
+    [[ -n "$VM_ISO" && -r "$VM_ISO" ]] ||
+      error "$vm no tiene una base compatible ni se encontró su ISO ($VM_ISO_PATRON). No se inició ni destruyó ninguna VM. Importa los secretos originales o consigue las ISOs oficiales."
+    eval "$(leer_manifiesto "$VM_BASE")"
+    if [[ -n "$B_ISO_SHA256" && "$(sha256 "$VM_ISO")" != "$B_ISO_SHA256" ]]; then
+      error "La ISO de $vm no coincide con el SHA-256 publicado en bases.yml: $VM_ISO"
+    fi
+    log "$vm: ISO disponible y verificada ($VM_ISO)."
+  done
+
+  if [[ "$MODO" == base && "$modo_base" -eq 0 ]]; then
+    error "RAIZ_C_MODO=base, pero no todas las bases son compatibles con .secrets/lab-c/."
+  fi
+  log "Fuentes de Integrante C listas; el despliegue puede continuar."
+}
+
 cmd_bases_verificar() {
   local base
   for base in $(listar bases); do
@@ -842,6 +903,7 @@ case "$accion" in
   base-construir) cmd_base_construir "$@" ;;
   bases-obtener) cmd_bases_obtener "$@" ;;
   bases-verificar) cmd_bases_verificar ;;
+  preparar) cmd_preparar ;;
   habilitadas) listar habilitadas | paste -sd, ;;
   *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

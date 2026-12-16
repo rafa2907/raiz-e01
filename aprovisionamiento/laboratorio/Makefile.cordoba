@@ -39,7 +39,7 @@ BASES ?=
 LIMIT ?= $(shell $(LAB_C_VM) habilitadas 2>/dev/null)
 export CONFIRMAR_BORRADO_VM RAIZ_C_VM_UUID RAIZ_C_MODO
 
-.PHONY: lab-c-up lab-c-requisitos lab-c-secretos lab-c-crear lab-c-config \
+.PHONY: lab-c-up lab-c-requisitos lab-c-secretos lab-c-preparar lab-c-crear lab-c-config \
         lab-c-check lab-c-verificar lab-c-estado lab-c-destruir \
         lab-c-bases lab-c-bases-obtener lab-c-bases-verificar
 
@@ -68,6 +68,9 @@ lab-c-requisitos:
 lab-c-secretos:
 	@scripts/generar-secretos-lab-c.sh
 	@scripts/generar-secretos-monitoreo.sh
+
+lab-c-preparar: lab-c-secretos ## Comprueba secretos, bases/ISOs y sus hashes antes de modificar VMs
+	@$(LAB_C_VM) preparar
 
 lab-c-crear: lab-c-secretos
 	@SECONDS=0; $(LAB_C_VM) crear $(VMS) && echo "Tiempo de creación: $${SECONDS}s"

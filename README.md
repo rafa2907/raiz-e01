@@ -10,10 +10,12 @@ Infraestructura como Código reproducible para **Grupo Litoral Café S.A. de C.V
 
 ## Requisitos previos del anfitrión
 
-El laboratorio local (Xalapa, Coatepec, Huatusco, Córdoba y monitoreo en VirtualBox) se levanta en una máquina limpia con:
+El laboratorio local (Xalapa, Coatepec, Huatusco, Córdoba y monitoreo en VirtualBox) se levanta desde un anfitrión preparado con:
 
 ```bash
-make deps && make up
+make deps
+make lab-preparar
+make up
 ```
 
 `make deps` deja listo un anfitrión Debian o Ubuntu:
@@ -24,6 +26,30 @@ make deps && make up
    - Ansible: `sudo apt install ansible-core` (>= 2.17) o `pipx install ansible-core`.
 3. Instala las colecciones de Ansible de los cuatro integrantes desde `configuracion/requirements.yml` (no reinstala las que ya cumplen la versión).
 4. Verifica arquitectura x86_64 y al menos 8 GB de RAM (mínimo técnico; se recomiendan 16 GB, ver abajo).
+
+VirtualBox y Ansible se instalan según sus instrucciones oficiales antes de `make deps`; `make deps` los comprueba, pero no instala VirtualBox ni el módulo del kernel. `make lab-preparar` valida los insumos específicos de las VMs C y descarga las bases cifradas cuando las credenciales coinciden. `make up` repite esta comprobación antes de iniciar cualquier fase.
+
+### Primera ejecución en otra máquina
+
+Las bases Debian y Windows de Integrante C están cifradas y no incluyen sus claves en este repositorio público. Para restaurarlas, un integrante debe entregar por un canal privado el archivo completo `lab-c.tar` con `.secrets/lab-c/`. No lo subas a Git ni pegues sus contenidos en un chat. Impórtalo **antes** de `make lab-preparar`; si primero generas secretos locales, el script los conserva y no puede descifrar las bases del equipo:
+
+```bash
+cd ~/adminServ/raiz-e01
+umask 077
+mkdir -p .secrets
+tar -xf ~/Descargas/lab-c.tar -C .secrets
+find .secrets/lab-c -type d -exec chmod 700 {} +
+find .secrets/lab-c -type f -exec chmod 600 {} +
+```
+
+Si no se dispone del paquete privado, prepara las ISOs oficiales indicadas en `aprovisionamiento/laboratorio/red-y-vms.yml` y `bases.yml`. Instala desde ISO así:
+
+```bash
+RAIZ_C_MODO=iso make lab-preparar
+RAIZ_C_MODO=iso make up
+```
+
+`make lab-preparar` comprueba las huellas de las claves, la compatibilidad de las bases, los SHA-256 y la disponibilidad de las ISOs necesarias. En modo `auto`, acepta una base compatible o una ISO verificada para cada VM. Si no hay una ruta válida para todas, termina antes de crear o borrar VMs y explica qué insumo falta. `make reconstruir CONFIRMAR_BORRADO_VM=SI` también ejecuta esta preparación antes de borrar el laboratorio.
 
 `make deps-verificar` hace las mismas comprobaciones sin instalar nada.
 
@@ -82,8 +108,9 @@ make nube-destroy
 make audit-secrets
 
 # Laboratorio local completo en VirtualBox (A, B y C), desde cero
-make deps && make up
+make deps && make lab-preparar && make up
 make destroy CONFIRMAR_BORRADO_VM=SI
+make reconstruir CONFIRMAR_BORRADO_VM=SI  # verifica insumos antes de borrar y luego ejecuta make up
 ```
 
 ## Tiempos esperados
