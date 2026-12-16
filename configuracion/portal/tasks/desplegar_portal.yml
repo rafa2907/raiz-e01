@@ -11,21 +11,28 @@
     - /opt/raiz/portal/certs
     - /var/backups/raiz-trazabilidad
 
-- name: Verificar si existe CA interna de Xalapa (pki/ca.crt)
+- name: Verificar si existe CA sincronizada de Xalapa (.secrets/xalapa_ca.crt)
+  ansible.builtin.stat:
+    path: "{{ secrets_dir }}/xalapa_ca.crt"
+  delegate_to: localhost
+  become: false
+  register: xalapa_synced_ca_stat
+
+- name: Verificar si existe CA interna de Xalapa en raíz (pki/ca.crt)
   ansible.builtin.stat:
     path: "{{ playbook_dir }}/../pki/ca.crt"
   delegate_to: localhost
   become: false
   register: xalapa_ca_stat
 
-- name: Copiar CA interna de Xalapa al contenedor del portal
+- name: Copiar CA interna activa de Xalapa al contenedor del portal
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../pki/ca.crt"
+    src: "{{ (secrets_dir + '/xalapa_ca.crt') if xalapa_synced_ca_stat.stat.exists else (playbook_dir + '/../pki/ca.crt') }}"
     dest: /opt/raiz/portal/certs/ca.crt
     owner: root
     group: root
     mode: "0644"
-  when: xalapa_ca_stat.stat.exists
+  when: xalapa_synced_ca_stat.stat.exists or xalapa_ca_stat.stat.exists
 
 - name: Sincronizar código del portal de trazabilidad
   ansible.posix.synchronize:

@@ -54,3 +54,6 @@
   ansible.builtin.systemd:
     daemon_reload: true
   when: docker_wg_dropin.changed
+
+- name: Aplicar reinicio pendiente de WireGuard antes de levantar Docker
+  ansible.builtin.meta: flush_handlers

@@ -21,7 +21,8 @@
    ```bash
    make nube-up
    sudo make lab-vpn
-   make nube-sso-sync   # si Xalapa (Keycloak) está activo
+   sudo make lab-sso-tunel # si Xalapa (Keycloak) está activo
+   make nube-sso-sync      # sincroniza clientes y secretos OIDC con Keycloak
    ```
    OpenTofu recrea VNet, NSG, IP pública, VM y Storage Account; Ansible instala Docker, WireGuard, Caddy y levanta el portal con los 5 lotes base.
 3. **Respaldo y prueba de restauración de base de datos:**

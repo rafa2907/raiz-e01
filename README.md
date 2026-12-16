@@ -104,6 +104,7 @@ make nube-loadtest
 
 # 4. Conectar túnel WireGuard y sincronizar SSO Keycloak <-> Nube
 sudo make lab-vpn
+sudo make lab-sso-tunel
 make nube-sso-sync
 
 # 5. Destruir toda la infraestructura en nube y guardar evidencia

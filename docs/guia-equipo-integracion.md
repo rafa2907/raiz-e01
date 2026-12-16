@@ -17,8 +17,9 @@
    ```bash
    make up              # Levanta Xalapa -> Coatepec -> DKIM -> Huatusco/Monitoreo -> Córdoba
    make nube-up         # Aprovisiona Azure y configura Portal + Tienda + WireGuard
-   sudo make lab-vpn    # Activa WireGuard en el laboratorio y rutas en hq-xal-mon01
-   make nube-sso-sync   # Sincroniza secretos y orígenes HTTPS en Keycloak y nube
+   sudo make lab-vpn      # Activa WireGuard en el laboratorio y rutas en hq-xal-mon01
+   sudo make lab-sso-tunel # Expone Keycloak (443) en 127.0.0.1 y 10.10.240.2 hacia hq-xal-idp01
+   make nube-sso-sync     # Sincroniza secretos, CA activa y orígenes HTTPS en Keycloak y nube
    make nube-validate   # Valida HTTPS, SHA-256 y métricas
    make nube-backup     # Respaldo PG + --restore-test + subida a Azure Blob
    ```

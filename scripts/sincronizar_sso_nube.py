@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Sincroniza secretos y orígenes OIDC entre Xalapa (Keycloak) y Nube (portal/tienda)."""
+"""Sincroniza secretos, CA activa y orígenes OIDC entre Xalapa (Keycloak) y Nube (portal/tienda)."""
 
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,10 +14,22 @@ import yaml
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TF_DIR = ROOT_DIR / "aprovisionamiento" / "nube"
 SECRETS_DIR = ROOT_DIR / ".secrets"
-VAULT_FILE = ROOT_DIR / "inventario" / "group_vars" / "all" / "vault.yml"
-VAULT_PASS = ROOT_DIR / ".vault_pass"
-PKI_CA = ROOT_DIR / "pki" / "ca.crt"
 ISSUER_URL = "https://sso.litoralcafe.mx/realms/litoralcafe"
+
+
+def resolve_xalapa_paths() -> tuple[Path, Path, Path]:
+    state_base = Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state")).resolve()
+    xal_state = state_base / "raiz-e01" / "xalapa"
+    state_pass = xal_state / "vault-pass"
+    state_vault = xal_state / "inventario" / "group_vars" / "all" / "vault.yml"
+    state_ca = xal_state / "pki" / "ca.crt"
+    if state_pass.exists() and state_vault.exists() and state_ca.exists():
+        return state_pass, state_vault, state_ca
+    return (
+        ROOT_DIR / ".vault_pass",
+        ROOT_DIR / "inventario" / "group_vars" / "all" / "vault.yml",
+        ROOT_DIR / "pki" / "ca.crt",
+    )
 
 
 def read_tofu_domains() -> tuple[str, str, str, str]:
@@ -37,14 +50,14 @@ def read_tofu_domains() -> tuple[str, str, str, str]:
     return portal_domain, tienda_domain, portal_url, tienda_url
 
 
-def read_vault_oidc_secrets() -> tuple[str, str]:
+def read_vault_oidc_secrets(vault_pass: Path, vault_file: Path) -> tuple[str, str]:
     res = subprocess.run(
         [
             "ansible-vault",
             "view",
             "--vault-password-file",
-            str(VAULT_PASS),
-            str(VAULT_FILE),
+            str(vault_pass),
+            str(vault_file),
         ],
         capture_output=True,
         text=True,
@@ -71,11 +84,13 @@ def main() -> None:
     parser.add_argument("--if-available", action="store_true", help="No fallar si falta Vault/PKI de Xalapa")
     parser.add_argument("--portal-domain", default="", help="Dominio HTTPS del portal (opcional)")
     parser.add_argument("--tienda-domain", default="", help="Dominio HTTPS de la tienda (opcional)")
+    parser.add_argument("--sso-ip", default="10.10.240.2", help="IP alcanzable desde nube-app01 hacia Keycloak:443")
     args = parser.parse_args()
 
-    missing = [str(p.relative_to(ROOT_DIR)) for p in (VAULT_PASS, VAULT_FILE, PKI_CA) if not p.exists()]
+    vault_pass, vault_file, pki_ca = resolve_xalapa_paths()
+    missing = [str(p) for p in (vault_pass, vault_file, pki_ca) if not p.exists()]
     if missing:
-        msg = f"Faltan insumos de Xalapa para SSO automático ({', '.join(missing)})."
+        msg = f"Faltan insumos de Xalapa para SSO ({', '.join(missing)})."
         if args.if_available:
             print(f"AVISO: {msg} Se mantiene modo local/demo en la nube.")
             return
@@ -90,7 +105,12 @@ def main() -> None:
     else:
         portal_domain, tienda_domain, portal_url, tienda_url = read_tofu_domains()
 
-    portal_sec, tienda_sec = read_vault_oidc_secrets()
+    portal_sec, tienda_sec = read_vault_oidc_secrets(vault_pass, vault_file)
+
+    SECRETS_DIR.mkdir(parents=True, exist_ok=True)
+    synced_ca = SECRETS_DIR / "xalapa_ca.crt"
+    shutil.copyfile(pki_ca, synced_ca)
+    os.chmod(synced_ca, 0o644)
 
     nube_oidc_path = SECRETS_DIR / "nube_oidc.yml"
     xalapa_oidc_path = SECRETS_DIR / "xalapa_nube_oidc.yml"
@@ -106,6 +126,7 @@ def main() -> None:
             "oidc_tienda_client_id": "tienda",
             "oidc_tienda_client_secret": tienda_sec,
             "tienda_domain": tienda_domain,
+            "sso_internal_ip": args.sso_ip,
         },
     )
     write_secret_yaml(
@@ -117,8 +138,8 @@ def main() -> None:
         },
     )
 
-    print(f"SSO sincronizado para {portal_url} y {tienda_url}")
-    print(f"Archivos generados (0600): {nube_oidc_path.relative_to(ROOT_DIR)}, {xalapa_oidc_path.relative_to(ROOT_DIR)}")
+    print(f"SSO sincronizado desde {pki_ca.parent.parent.name} para {portal_url} y {tienda_url}")
+    print(f"Archivos generados: {nube_oidc_path.relative_to(ROOT_DIR)}, {xalapa_oidc_path.relative_to(ROOT_DIR)}, {synced_ca.relative_to(ROOT_DIR)}")
 
 
 if __name__ == "__main__":

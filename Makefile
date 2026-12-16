@@ -1,7 +1,8 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-TOOLING_ACTIVATE ?= $(HOME)/datos/tooling/activate_raiz.sh
+USER_HOME := $(shell if [ -n "$$SUDO_USER" ]; then getent passwd "$$SUDO_USER" | cut -d: -f6; else echo "$$HOME"; fi)
+TOOLING_ACTIVATE ?= $(USER_HOME)/datos/tooling/activate_raiz.sh
 WITH_TOOLING = if [ -f "$(TOOLING_ACTIVATE)" ]; then source "$(TOOLING_ACTIVATE)"; fi;
 
 COMPOSE_CMD := $(shell command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && echo "docker compose" || echo "podman-compose")
@@ -9,7 +10,7 @@ TF_DIR := aprovisionamiento/nube
 PORTAL_DIR := contenedores/portal
 
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
-        nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy nube-sso-sync lab-vpn \
+        nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy nube-sso-sync lab-vpn lab-sso-tunel \
         deps deps-verificar up destroy reconstruir up-todo lab-preflight lab-verificar lab-estado \
         lab-preparar lab-reanudar lab-inventario audit-secrets check-red check-all
 
@@ -118,7 +119,7 @@ nube-up: secrets ## Aprovisiona Azure con OpenTofu y configura el portal con Ans
 	VPN_ENDPOINT=$$(tofu -chdir=$(TF_DIR) output -raw vpn_endpoint) && \
 	printf "[nube]\nnube-app01 ansible_host=%s ansible_user=raizadmin ansible_ssh_private_key_file=$(CURDIR)/.secrets/ssh/raiz_nube_ed25519\n\n[nube:vars]\nportal_domain=%s\ntienda_domain=%s\nvpn_endpoint=%s\n" "$$PUBLIC_IP" "$$PORTAL_DOMAIN" "$$TIENDA_DOMAIN" "$$VPN_ENDPOINT" > configuracion/inventarios/nube_hosts.ini && \
 	EXTRA_OIDC=""; \
-	if [ "$${OIDC_CLOUD_ENABLED:-true}" != "false" ]; then \
+	if [ "$${OIDC_CLOUD_ENABLED:-false}" = "true" ]; then \
 	  python3 scripts/sincronizar_sso_nube.py --if-available && \
 	  if [ -f .secrets/nube_oidc.yml ]; then EXTRA_OIDC="-e @.secrets/nube_oidc.yml"; fi; \
 	fi; \
@@ -166,11 +167,24 @@ nube-sso-sync: ## Sincroniza clientes OIDC en Keycloak y habilita SSO en la nube
 	@$(WITH_TOOLING) \
 	python3 scripts/sincronizar_sso_nube.py && \
 	if VBoxManage list runningvms 2>/dev/null | grep -q hq-xal-idp01; then \
-	  XALAPA_VARS_FILE=.secrets/xalapa_nube_oidc.yml ./aprovisionamiento/lab/xalapa-vm.sh xalapa; \
+	  SEDE=xalapa XALAPA_VARS_FILE=.secrets/xalapa_nube_oidc.yml ./aprovisionamiento/lab/xalapa-vm.sh xalapa; \
 	else \
-	  echo "AVISO: hq-xal-idp01 no está encendido. Cuando arranque, ejecuta: XALAPA_VARS_FILE=.secrets/xalapa_nube_oidc.yml ./aprovisionamiento/lab/xalapa-vm.sh xalapa"; \
+	  echo "AVISO: hq-xal-idp01 no está encendido. Cuando arranque, ejecuta: SEDE=xalapa XALAPA_VARS_FILE=.secrets/xalapa_nube_oidc.yml ./aprovisionamiento/lab/xalapa-vm.sh xalapa"; \
 	fi && \
 	ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook -i configuracion/inventarios/nube_hosts.ini -e @.secrets/nube_oidc.yml configuracion/nube.yml
+
+lab-sso-tunel: ## Expone Keycloak (443) en 127.0.0.1 y 10.10.240.2 hacia hq-xal-idp01 (usar con sudo)
+	@XAL_DIR="$(USER_HOME)/.local/state/raiz-e01/xalapa"; \
+	pkill -f "2211 ansible@127.0.0.1" 2>/dev/null || true; \
+	BIND_WG=""; \
+	if ip -4 addr show wg-raiz 2>/dev/null | grep -q "10.10.240.2"; then BIND_WG="-L 10.10.240.2:443:10.10.1.11:443"; fi; \
+	ssh -fN -L 127.0.0.1:443:10.10.1.11:443 $$BIND_WG \
+	  -i "$$XAL_DIR/ansible_ed25519" \
+	  -o UserKnownHostsFile="$$XAL_DIR/known_hosts" \
+	  -o StrictHostKeyChecking=yes \
+	  -o ExitOnForwardFailure=yes \
+	  -p 2211 ansible@127.0.0.1 && \
+	echo "Túnel HTTPS hacia Keycloak (hq-xal-idp01:443) activo en 127.0.0.1:443 $${BIND_WG:+y 10.10.240.2:443}"
 
 lab-vpn: ## Instala y activa WireGuard en el nodo gateway del laboratorio
 	@$(WITH_TOOLING) ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook configuracion/lab_vpn.yml && \
