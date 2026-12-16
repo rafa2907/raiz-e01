@@ -1,16 +1,16 @@
 # Informe de Rendimiento — Portal de Trazabilidad (Proyecto RAÍZ)
 
-Última ejecución automatizada (`k6`): `2026-11-28 03:32 UTC` contra `https://trazabilidad.52-237-174-120.sslip.io`.
+Última ejecución automatizada (`k6`): `2026-12-14 22:48 UTC` contra `https://trazabilidad.52-237-174-120.sslip.io`.
 
 ## 1. Línea base de capacidad medida
 
 | Métrica | Resultado | Umbral objetivo | Estado |
 | :--- | :--- | :--- | :--- |
-| **Total de peticiones HTTP** | `0` | — | OK |
-| **Usuarios virtuales máx. (VUs)** | `0` | >= 15 (local) / 80 (nube) | OK |
-| **Throughput sostenido (RPS)** | `0.00 req/s` | — | OK |
-| **Latencia promedio** | `0.00 ms` | < 250 ms | OK |
-| **Latencia p95** | `0.00 ms` | < 500 ms | OK |
+| **Total de peticiones HTTP** | `21786` | — | OK |
+| **Usuarios virtuales máx. (VUs)** | `80` | >= 15 (local) / 80 (nube) | OK |
+| **Throughput sostenido (RPS)** | `180.65 req/s` | — | OK |
+| **Latencia promedio** | `102.83 ms` | < 250 ms | OK |
+| **Latencia p95** | `162.10 ms` | < 500 ms | OK |
 | **Tasa de error HTTP** | `0.00%` | < 1.00% | OK |
 
 ## 2. Gráficas generadas

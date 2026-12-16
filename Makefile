@@ -9,7 +9,7 @@ TF_DIR := aprovisionamiento/nube
 PORTAL_DIR := contenedores/portal
 
 .PHONY: help secrets local-up local-validate local-loadtest local-down \
-        nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy \
+        nube-plan nube-up nube-validate nube-backup nube-loadtest nube-destroy lab-vpn \
         deps deps-verificar up destroy reconstruir up-todo lab-preflight lab-verificar lab-estado \
         lab-preparar lab-reanudar lab-inventario audit-secrets check-all
 
@@ -153,6 +153,9 @@ nube-loadtest: ## Ejecuta prueba de carga k6 contra Azure y actualiza informe
 
 nube-destroy: ## Destruye toda la infraestructura en Azure y guarda evidencia
 	@$(WITH_TOOLING) bash scripts/destruir_y_evidenciar_nube.sh
+
+lab-vpn: ## Instala y activa WireGuard en el nodo gateway del laboratorio
+	@$(WITH_TOOLING) ANSIBLE_CONFIG=configuracion/ansible.cfg ansible-playbook configuracion/lab_vpn.yml
 
 # Laboratorio local completo (A, B y C en VirtualBox). No requiere az login:
 # la nube (D) va aparte con nube-up / nube-destroy.
