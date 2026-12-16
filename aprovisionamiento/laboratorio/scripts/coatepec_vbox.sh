@@ -20,6 +20,7 @@ RUTA_DISCO_BASE="${CARPETA_IMAGENES}/debian-13-base.vdi"
 
 preparar_imagen_base() {
   mkdir -p "$CARPETA_IMAGENES" "$CARPETA_DISCOS"
+  chmod 700 "$(dirname "$CARPETA_IMAGENES")" "$CARPETA_IMAGENES"
 
   if [[ -f "$RUTA_DISCO_BASE" ]]; then
     echo "Disco base VDI ya disponible en caché: $RUTA_DISCO_BASE"
