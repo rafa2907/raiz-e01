@@ -347,3 +347,128 @@ python3 pruebas/medir_alerta_zabbix.py prueba ben-hua-srv01   # mide y levanta e
 
 Si hay que intervenir a mano durante el simulacro, se declara en voz alta
 (regla del simulacro) y se anota aquí como deuda técnica.
+
+## 11. Prueba en vivo: tirar un servicio y apagar una VM
+
+Dos escenarios con su rastro completo: log del servidor Zabbix, web, journal
+de Postfix/OpenDKIM y buzón. Accesos y web como en la §10.
+
+### Preparación (una vez por terminal)
+
+```bash
+cd ~/Documentos/raiz-e01
+MON='ssh -i .secrets/lab-c/ssh/raiz_lab_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=.secrets/lab-c/known_hosts -o HostKeyAlgorithms=ssh-ed25519 -p 2212 ansible@127.0.0.1'
+MAIL='ssh -i .secrets/ssh/raiz_nube_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=.secrets/lab/known_hosts_coatepec -o StrictHostKeyChecking=yes -p 2213 orison@127.0.0.1'
+make lab-estado        # qué está encendido y RAM libre
+```
+
+Web: `http://127.0.0.1:18012/zabbix`, usuario `Admin`; la contraseña se ve
+con `grep zabbix_admin_password .secrets/monitoreo.yml` (solo en pantalla).
+
+Reglas:
+
+- **No apagar** `hq-xal-mon01` (es Zabbix), `ben-coa-mail01` (relay: sin él
+  no sale ningún correo) ni `hq-xal-idp01` (DNS).
+- **No encender** `ben-cor-dc01` con las otras cinco encendidas: en 16 GB no
+  cabe (§9). Para probar el DC, pausar antes `ben-hua-srv01` y `ben-coa-nas01`.
+- La plantilla *Linux by Zabbix agent* no vigila servicios systemd (Samba,
+  Postfix…): detenerlos no genera alerta. La prueba de servicio se hace con
+  el **agente**.
+
+Rastro en vivo (dos terminales más, con las variables de arriba):
+
+```bash
+# Terminal 2: servidor Zabbix (hora local)
+$MON 'sudo tail -F /var/log/zabbix-server/zabbix_server.log' | grep --line-buffered -E 'ben-coa-mail01|ben-hua-srv01'
+# Terminal 3: correo en mail01 (hora UTC, +6 h)
+$MAIL 'sudo journalctl -f -t postfix/smtpd -t postfix/cleanup -t postfix/local -t opendkim'
+```
+
+### Escenario A: tirar un servicio (agente de `ben-coa-mail01`)
+
+```bash
+date +%T                                                     # T0
+$MAIL 'sudo systemctl stop zabbix-agent2; systemctl is-active zabbix-agent2'   # inactive
+# ~4 min: comprobar web y buzón
+date +%T                                                     # T2
+$MAIL 'sudo systemctl start zabbix-agent2; systemctl is-active zabbix-agent2'  # active
+```
+
+| Momento | `zabbix_server.log` (mon01) | Web de Zabbix | Journal de mail01 |
+|---------|-----------------------------|---------------|-------------------|
+| T0 + ~1 min | `temporarily disabling Zabbix agent checks on host "ben-coa-mail01": interface unavailable` | *Monitoring → Hosts*: `ZBX` en rojo | — |
+| T0 + ~3 min 40 s | (no registra disparadores ni envíos) | *Monitoring → Problems*: `Linux: Zabbix agent is not available (for 3m)` (Average) | `connect from unknown[10.10.1.12]` → `DKIM-Signature field added (s=raiz2026, d=litoralcafe.mx)` → `to=<rsolis@litoralcafe.mx> … status=sent (delivered to maildir)` |
+| Problem + ~2 s | — | *Reports → Action log*: acción *RAIZ alertas por correo*, `rsolis@litoralcafe.mx`, **Sent** | correo en el buzón |
+| T2 + ~1 min | `enabling Zabbix agent checks on host "ben-coa-mail01": interface became available` | `ZBX` en verde; el problema pasa a RESOLVED (filtro *Show: History*) | segundo correo `Resolved in …` |
+
+El detalle del evento (clic en la hora del problema) muestra disparador y
+acciones ejecutadas. El agente deja su propio rastro:
+`$MAIL 'sudo tail -5 /var/log/zabbix/zabbix_agent2.log'`.
+
+Medido el 2026-12-15 (DC, modo servicio): Problem 220.5 s, buzón 1.9 s
+después, Resolved 47.2 s tras levantar el agente.
+
+### Escenario B: apagar una VM (`ben-hua-srv01`)
+
+```bash
+date +%T                                                     # T0
+VBoxManage controlvm ben-hua-srv01 acpipowerbutton           # apagado limpio
+VBoxManage showvminfo ben-hua-srv01 --machinereadable | grep VMState   # "poweroff"
+# ~4 min: misma secuencia que en A (ZBX rojo → Problem → correo)
+date +%T                                                     # T2
+VBoxManage startvm ben-hua-srv01 --type headless             # arranque en frío (~1 min)
+```
+
+- Apagar libera RAM y el arranque en frío la recupera: no hace falta pausar
+  otras VMs. No usar `savestate`: eso congela la VM, no la apaga.
+- Al arrancar llegan el *Resolved* de «agent is not available» y un problema
+  nuevo, `Linux: ben-hua-srv01 has been restarted (uptime < 10m)`: es el
+  rastro del reinicio y se cierra solo a los 10 min.
+
+Versión cronometrada (solo `ben-hua-srv01` y `ben-cor-dc01`; si se
+interrumpe, levanta de nuevo la VM o el agente; guarda
+`pruebas/resultados/zabbix_tiempos_<host>_<fecha>.json`):
+
+```bash
+python3 pruebas/medir_alerta_zabbix.py prueba ben-hua-srv01 --modo vm        # escenario B
+python3 pruebas/medir_alerta_zabbix.py prueba ben-hua-srv01 --modo servicio  # escenario A
+```
+
+### Leer el aviso en el buzón
+
+Maildir de `rsolis` en `ben-coa-mail01` (`/home/rsolis/Maildir`); sin webmail:
+
+```bash
+# Fecha (UTC) y asunto de la última hora
+$MAIL 'sudo doveadm fetch -u rsolis "date.received hdr.subject" mailbox INBOX SINCE 1h'
+# Correo más reciente completo
+$MAIL 'f=$(sudo ls -t /home/rsolis/Maildir/new | head -1); sudo cat /home/rsolis/Maildir/new/$f' | less
+# Cabeceras clave, DKIM incluido
+$MAIL 'f=$(sudo ls -t /home/rsolis/Maildir/new | head -1); sudo grep -E -A2 "^(From|To|Subject|Date|DKIM-Signature):" /home/rsolis/Maildir/new/$f'
+# La llave publicada en el DNS de Xalapa coincide con la que firma
+$MAIL 'sudo opendkim-testkey -d litoralcafe.mx -s raiz2026 -vvv'             # key OK
+```
+
+Esperado: `From: <monitoreo@litoralcafe.mx>`, `Subject: Problem: …` o
+`Resolved in …` y `DKIM-Signature: … d=litoralcafe.mx; s=raiz2026`. En
+`opendkim-testkey`, «key not secure» solo indica que no hay DNSSEC.
+`connect from unknown[10.10.1.12]` en Postfix es la falta de PTR para mon01;
+no afecta al envío.
+
+### Cierre
+
+```bash
+make lab-estado
+$MAIL 'systemctl is-active zabbix-agent2 postfix opendkim dovecot; sudo postqueue -p | tail -1'   # 4× active, "Mail queue is empty"
+python3 pruebas/medir_alerta_zabbix.py estado
+```
+
+En *Monitoring → Problems* solo deben quedar los rojos esperados de la §4
+(`nube-app01` y VMs pausadas por RAM) y, si se apagó `ben-hua-srv01`, su aviso
+de reinicio hasta los 10 min. Evidencia en `pruebas/resultados/`: los
+`zabbix_tiempos_*.json`, capturas de *Problems* y *Action log* y el rastro del
+correo:
+
+```bash
+$MAIL 'sudo journalctl --since "-1h" -t postfix/smtpd -t postfix/local -t opendkim --no-pager' > pruebas/resultados/correo-prueba-$(date +%F-%H%M).log
+```
