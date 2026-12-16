@@ -1,6 +1,35 @@
 # HQ-XAL · ficha técnica e01
 
-Estado verificado el 28 de noviembre de 2026, hora de Ciudad de México. Consulta el [inventario de VM](inventario-xalapa.md) y la [matriz de aceptación](matriz-xalapa.md).
+Consulta la [matriz de aceptación](matriz-xalapa.md) y el [inventario histórico](inventario-xalapa.md).
+
+## Configuración de la ejecución de diciembre
+
+| Elemento | Configuración |
+|---|---|
+| VM y disco | `hq-xal-idp01`, 2 vCPU, 3072 MiB, VDI dinámico de 20 GiB. Debian Cloud genericcloud amd64 `20261209-2687`. |
+| Interfaces | `raiznat` usa DHCP y reenvío SSH local `127.0.0.1:2211`; `raizlan` usa `10.10.1.11/24`. El hipervisor configura ambas como virtio. |
+| Gestión | Usuario `ansible`, llave ED25519 exclusiva y PIN de host en `known_hosts` privado. |
+| Directorio e IdP | DN `dc=litoralcafe,dc=mx`; LDAPS 636; emisor `https://sso.litoralcafe.mx/realms/litoralcafe`; Keycloak y PostgreSQL unidos por la red Compose. |
+| Versiones observadas | Debian 13.8, BIND9 9.20.30, Docker 26.1.5, Compose 2.26.1, PostgreSQL 17.12 y Keycloak 26.8.2. |
+| Dependencias | La conexión de las otras sedes requiere el enrutamiento de C. La identificación OIDC del portal requiere el despliegue y el callback del equipo D. |
+
+```mermaid
+flowchart LR
+    A[Acer y Ansible] -->|SSH 127.0.0.1:2211| N[raiznat]
+    N --- V[hq-xal-idp01]
+    V --- I[raizlan 10.10.1.11/24]
+    I --- R[raiz-lan]
+    R -.->|Rutas por confirmar| S[Coatepec, Córdoba y Huatusco]
+    R -.->|VPN por comprobar| D[Portal en nube]
+```
+
+El primer ensayo usó QEMU/KVM tras un conflicto de VT-x. En la continuación se descargó temporalmente `kvm_intel` tras verificar que el dispositivo no tenía usuarios. Xalapa arrancó por código en VirtualBox 7.2.22, con Debian 13.8, NAT `10.0.2.15/24` y red interna `10.10.1.11/24`. Los UUID, la configuración y la verificación de limpieza están en el [registro del ciclo](evidencias/xalapa/ciclo-2026-12-11.md).
+
+La composición fija los digests de las dos imágenes que corrieron en el invitado. Se cotejaron los identificadores con Quay y Docker Hub después de la limpieza. Los próximos despliegues cargarán esas mismas imágenes.
+
+## Ficha histórica del 28 de noviembre de 2026
+
+Los identificadores, imágenes y salidas siguientes corresponden a la prueba anterior con clon y cliente dedicado. Se conservan como evidencia histórica.
 
 | Elemento | Valor comprobado |
 |---|---|
@@ -98,3 +127,15 @@ Comprueba UDP y TCP, cadena y nombre, emisor efectivo, política LDAP y OUs.
 Ejecutado desde `hq-xal-ws01` con salida 0. El invitado tenía rutas locales hacia Xalapa. Se repitió la prueba con 10.10.1.11 como resolutor efectivo del cliente y sin sus entradas estáticas para LDAP y SSO.
 La plantilla as-built de la Unidad 6 queda pendiente de localizar. Las
 plantillas de Proyecto Integrador localizadas pertenecen a Programación en Red.
+
+## Red aprobada para RAÍZ
+
+`raiz-lan` usa `10.10.0.0/16`. Xalapa arranca con `10.10.1.11/16`; Coatepec declara `10.10.17.10/16` y `10.10.17.11/16`. Los nodos previstos de C conservan las IP `10.10.49.10`, `10.10.33.10` y `10.10.1.12` para el DC, Huatusco y Zabbix. Su configuración de interfaz debe adoptar el prefijo acordado. Las secciones anteriores registran los ensayos históricos con `/24`. Un invitado nuevo de prueba aislada se obtiene con `XALAPA_PREFIJO_LAN=24 make xalapa-up SEDE=xalapa`. El controlador conserva el prefijo de VMs existentes y rechaza cambiarlo sobre el manifiesto. La ACL de BIND ya permite `10.10.0.0/16` y `10.20.0.0/16`. Se conservan las zonas inversas `/24`.
+
+| Destino desde Xalapa | Ruta a confirmar con D |
+|---|---|
+| `10.10.240.1/32` | Via la IP LAN real del equipo que termina WireGuard. El peer de nube `.1` cae dentro del `/16` conectado. La ruta más específica evita que Xalapa lo busque por ARP en `raiz-lan`. Solo anunciar `10.10.240.0/24` si D requiere acceso a todo el segmento del túnel. |
+| `10.20.0.0/16` | Via ese mismo equipo de laboratorio. Su perfil WireGuard permite `10.10.240.1/32` y `10.20.0.0/16`. D debe confirmar su IP LAN, interfaz, reenvío y reglas de firewall. |
+| Retorno desde Azure | El peer de nube admite `10.10.240.2/32` y `10.10.0.0/16`. Validar retorno hacia `10.10.1.11` y los demás hosts, incluido el enrutamiento de la VNet cuando el tráfico salga de otra máquina Azure. |
+
+Con el enlace disponible, ejecutar `ip route get 10.10.240.1` e `ip route get 10.20.1.10` en Xalapa y comprobar el retorno desde el extremo D. La IP LAN del router aún no está publicada en las ramas revisadas. Xalapa conserva la NIC NAT de administración y no añade rutas con un gateway supuesto. El stub del bosque de Córdoba permanece en `cor.int.litoralcafe.mx`.

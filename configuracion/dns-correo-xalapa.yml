@@ -1,0 +1,9 @@
+- name: Xalapa | integrar DNS de correo después de OpenDKIM
+  hosts: xalapa
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Xalapa | recuperar y publicar DKIM de Coatepec
+      ansible.builtin.import_role:
+        name: dns
+        tasks_from: integrar-correo

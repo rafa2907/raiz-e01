@@ -1,109 +1,64 @@
-# RAÍZ como Código — Grupo Litoral Café (equipo e01)
+# Xalapa corporativo
 
-Infraestructura de Litoral Café reconstruible desde este repositorio.
-La Parte A define DNS interno, OpenLDAP y Keycloak para HQ-XAL. Consulta el [estado comprobado](estado-xalapa.md) y la [matriz de pruebas](matriz-xalapa.md).
+Xalapa publica DNS interno, OpenLDAP y el proveedor de identidad de RAÍZ. La VM `hq-xal-idp01` usa 2 vCPU, 3072 MiB, un VDI dinámico de 20 GiB y dos interfaces virtio. El control entra por SSH en `127.0.0.1:2211`. DNS, LDAPS y HTTPS se sirven en `10.10.1.11` por la red interna `raiz-lan`.
 
-## Requisitos (nodo de control)
+## Requisitos
 
-| Requisito | Para qué |
-|---|---|
-| VirtualBox con la VM base Debian 13 `hq-xal-base-prueba` preparada (ver abajo) | Clonar las VM |
-| Ansible con `community.general` y `community.crypto`, OpenSSL, GNU Make y OpenSSH | Configuración y secretos |
-| Llave SSH del operador (`~/.ssh/id_ed25519`) | Acceso a las VM |
-| Salida a internet desde las VM (NAT) | Paquetes Debian e imágenes de contenedor |
+En el Acer o en otro Linux x86_64 con VirtualBox 7.2, comprueba el controlador `vboxdrv` y la disponibilidad de VT-x. Reserva 4096 MiB de RAM disponibles y 12 GiB libres como mínimo de arranque. Conserva espacio adicional para datos hasta la capacidad del VDI. Se requiere salida HTTPS a Debian, Quay y Docker Hub desde el anfitrión o la VM según el componente.
 
-Si el entorno de Ansible ya existe, actívalo. Si falta, créalo como usuario:
+En Debian 13, además de VirtualBox instalado:
 
 ```bash
-test -x "$HOME/.venvs/raiz-ansible/bin/ansible-playbook" || {
-  python3 -m venv "$HOME/.venvs/raiz-ansible" &&
-  "$HOME/.venvs/raiz-ansible/bin/python" -m pip install ansible==15.0.0
-}
-source "$HOME/.venvs/raiz-ansible/bin/activate"
-make requisitos
-test -c /dev/vboxdrv
-VBoxManage list vms
+sudo apt update
+sudo apt install ansible make python3 openssl openssh-client curl xorriso
+ansible-doc -t module community.general.ldap_attrs >/dev/null
+ansible-doc -t module community.crypto.x509_certificate >/dev/null
+ansible-doc -t module community.docker.docker_compose_v2 >/dev/null
 ```
 
-Usa una plantilla Debian 13 apagada con SSH, Python 3, el usuario de automatización
-y su llave pública. Si falta alguno, prepara una **copia** de la plantilla
-como root con `aprovisionamiento/lab/preparar-base.sh` y selecciona esa copia mediante
-`XAL_BASE`. Obtén su huella ED25519 en una sesión autenticada o desde su consola y exporta `XAL_BASE_SSH_FINGERPRINT` antes de clonar. La creación arranca el invitado con NAT, verifica la huella de la base, configura hostname, machine-id y llaves host propios y luego arranca con la NIC interna. El control verifica la nueva huella antes de usar SSH.
-Si se selecciona una plantilla distinta, usa exactamente el mismo valor de
-`XAL_BASE` en ambas ejecuciones.
+Si la distribución de Ansible carece de alguna colección, instálala como usuario con `ansible-galaxy collection install community.general community.crypto community.docker`. Xalapa genera sus credenciales. El acceso al repositorio privado requiere permiso de GitHub. La nube requiere autorización y cuenta educativa del equipo.
 
-## Uso
+### Si VirtualBox devuelve VERR_VMX_IN_VMX_ROOT_MODE
 
-Desde la raíz del proyecto con el entorno activado:
+Comprueba qué módulo de KVM está cargado con `lsmod`. En el Acer con Intel, TI usó `sudo fuser -v /dev/kvm` para confirmar que ningún proceso utilizaba el dispositivo. El resultado sin procesos fue código 1. Si cuenta con autorización y `kvm_intel` tiene cero referencias, puede liberar VT-x temporalmente con `sudo modprobe -r kvm_intel`. Tras limpiar la instancia, restaura el módulo con `sudo modprobe kvm_intel` y compara `lsmod` con su estado inicial. El flujo no cambia configuración persistente del anfitrión.
+
+## Comandos desde la raíz del repositorio
+
+| Operación | Xalapa | Punto de entrada integral |
+|---|---|---|
+| Crear | `make crear SEDE=xalapa` | `make crear` |
+| Validar | `make validar SEDE=xalapa` | `make validar` |
+| Destruir | `make destruir SEDE=xalapa CONFIRMAR_BORRADO_VM=SI` | `make destruir CONFIRMAR_BORRADO_VM=SI` |
+| Diagnóstico | `make requisitos SEDE=xalapa` y `make revisar SEDE=xalapa` | Consulta los bloqueos en [estado](estado-xalapa.md) |
+
+La rama incluye el Makefile propio desde el Makefile del equipo. También puedes usar los mismos comandos con `make -f aprovisionamiento/lab/Makefile.xalapa`. La ejecución integral intenta el componente Xalapa y devuelve un error mientras falten los contratos de aprovisionamiento y validación de B, C y D. La destrucción cubre los recursos registrados por el controlador. Una opción `SEDE` desconocida se rechaza.
 
 ```bash
-make revisar    # sintaxis y escaneo de historial cuando Gitleaks está disponible
-XAL_BASE=hq-xal-base-prueba make crear # VM Xalapa → Vault → DNS, LDAP, Keycloak → validación desde la VM
-make validar    # repite las comprobaciones de servicio desde la VM
-make xalapa     # configura una VM Xalapa ya accesible por SSH
-make help
+make estado SEDE=xalapa
+./aprovisionamiento/lab/xalapa-vm.sh ssh
 ```
 
-El clon completo requiere espacio para el disco base. El destino declarado tiene
-2 vCPU, 3072 MiB, NAT con SSH en `127.0.0.1:2211` y una NIC en `raiz-lan`.
-Para recuperar y medir el IdP en una copia desechable, sigue el
-[runbook](runbook-xalapa.md). Para las pruebas desde otro nodo consulta
-la [ficha de Xalapa](as-built-xalapa.md).
+## Creación e identidad del servidor
 
-El inventario corresponde al equipo e01. Variables de entorno: `XAL_BASE`, `XAL_BASE_SSH_FINGERPRINT`, `XAL_VM`, `XAL_SSH_PORT`, `RAIZ_INTNET`, `XAL_SSH_USER` y `VAULT_PASS_FILE`.
+[El controlador](../aprovisionamiento/lab/control-xalapa.py) toma Debian Cloud genericcloud amd64 del directorio publicado `20261209-2687`, valida el SHA-512 fijado antes de usarlo y conserva el archivo verificado en `$XDG_CACHE_HOME/raiz-e01/imagenes` (por omisión `~/.cache/raiz-e01/imagenes`). El manifiesto de esa publicación se sirve por HTTPS. Después convierte el disco a VDI y adjunta una ISO NoCloud. Cloud-init configura DHCP en `raiznat`, la IP fija en `raizlan`, el usuario `ansible` y las llaves SSH. El control conoce la llave ED25519 pública del invitado porque generó el par antes del primer arranque. El archivo `known_hosts` del proyecto se usa con `StrictHostKeyChecking=yes`.
 
-## Destrucción de una copia
+Ansible aplica [xalapa.yml](../configuracion/xalapa.yml) exclusivamente a `hq-xal-idp01` con el inventario generado. La primera aplicación descarga paquetes e imágenes. En la segunda se conserva el UUID y se vuelven a verificar los servicios. Consulta las mediciones de esta ejecución y el ensayo histórico en la [matriz](matriz-xalapa.md).
 
-Con autorización para borrar y en un checkout de ensayo, configura las
-variables de la copia. El ejemplo usa un nombre y un puerto distintos a los
-del despliegue principal. Conserva el mismo entorno de variables al validar.
+## Secretos y propiedad
 
-```bash
-export XAL_VM=hq-xal-rec01 XAL_SSH_PORT=3211 RAIZ_INTNET=raiz-rec
-export XAL_VM_UUID='<UUID previamente registrado de la copia>'
-./aprovisionamiento/lab/xalapa-vm.sh verificar-aislada
-make destruir CONFIRMAR_BORRADO_VM=SI
-```
+El directorio privado de la instancia es `${XDG_STATE_HOME:-$HOME/.local/state}/raiz-e01/xalapa`. Guarda el inventario, `inventario/group_vars/all/vault.yml` cifrado, el archivo `vault-pass` de modo 0600, las llaves SSH y la PKI. La CA pública está en `pki/ca.crt` dentro de ese directorio. Los secretos externos se transfieren por un canal autorizado. Una copia de seguridad de la CA, Vault y datos requiere almacenamiento cifrado independiente de la instancia. Consulta las [políticas de acceso](politicas-identidad.md) y los [clientes OIDC](integracion-oidc.md).
 
-Apaga la copia limpiamente antes del borrado. El objetivo desregistra la VM
-verificada por UUID y elimina los archivos asociados que VirtualBox puede
-borrar, incluidos sus discos propios y snapshots. El Vault, su clave y la CA
-del nodo de control se conservan. La destrucción real sigue pendiente de
-ensayo. Para simular solo la pérdida de PostgreSQL, consulta el
-[runbook](runbook-xalapa.md).
+`recursos.json` registra UUID de VM, VDI e ISO. La limpieza comprueba la ubicación y las referencias de medios. Si detecta snapshots o medios sin registrar, detiene la operación. El cache oficial y el directorio de datos previo del usuario quedan disponibles para otros despliegues. `make estado SEDE=xalapa` permite confirmar que terminó la limpieza.
 
-## Secretos
+## Referencias operativas
 
-- `make secretos` genera valores aleatorios en `inventario/group_vars/all/vault.yml`, **cifrado con Ansible Vault**.
-- La clave por defecto está en `.vault_pass` (ignorado por Git). Puedes indicar otra ruta con `VAULT_PASS_FILE`. Resguarda la clave, el Vault y la CA en almacenamiento protegido fuera de Git.
-- La CA interna vive en `pki/` (ignorado por git) en el nodo de control.
-- Usa el Vault desde el playbook. Para una inspección autorizada en una terminal fuera de grabación, pasa `--vault-password-file .vault_pass` a `ansible-vault view`.
+- [Ficha as-built y diagramas](as-built-xalapa.md)
+- [ADR de Xalapa](adr/ADR-A01-directorio-identidad-dns.md)
+- [Runbook](runbook-xalapa.md)
+- [Políticas y ciclo de vida](politicas-identidad.md)
+- [Evidencias](evidencias/xalapa/README.md)
+- [Declaración de IA](declaracion-ia.md)
 
-## Estructura
+## Entrada independiente e integración
 
-```
-Makefile                      punto de entrada único
-inventario/                   hosts y variables (plan de IP, directorio, clientes OIDC)
-aprovisionamiento/lab/        creación de VM (puente hasta integrar el del Integrante C)
-configuracion/<rol>/          base, pki, dns, directorio, docker, identidad
-configuracion/*.yml           playbooks: sitio, xalapa, validar-xalapa, destruir-idp
-docs/                         ADR, políticas, runbook, guía de integración OIDC, declaración de IA
-```
-
-## Tiempos esperados (pendiente de medir en el laboratorio)
-
-| Operación | Objetivo |
-|---|---|
-| `make crear` (solo Xalapa) | por medir |
-| `make reconstruir-idp` | por medir (RTO declarado en `docs/runbook-xalapa.md`) |
-
-## Documentos
-
-- [Ficha y diagramas](as-built-xalapa.md)
-- [Guion de defensa](guion-xalapa.md)
-
-- `docs/adr/ADR-A01-directorio-identidad-dns.md` — decisiones y alternativas.
-- `docs/politicas-identidad.md` — acceso, ciclo de vida, seguridad y recuperación.
-- `docs/integracion-oidc.md` — cómo conecta cada servicio con el SSO.
-- `docs/runbook-xalapa.md` — detección de fallas y reconstrucción.
-- `docs/declaracion-ia.md` — uso de IA y cómo se verificó.
+`make xalapa-up` y `make xalapa-destroy CONFIRMAR_BORRADO_VM=SI` usan el mismo controlador de Xalapa. Conserva los objetivos `validar`, `estado` y `recuperar` con `SEDE=xalapa`. Consulta el [runbook](runbook-xalapa.md) para pasar ajustes de producción, habilitar la zona privada de correo y coordinar el registro con C. El [estado de integración](estado-xalapa.md#integración-revisada-el-14-de-diciembre-de-2026) contiene el alcance de la última prueba.

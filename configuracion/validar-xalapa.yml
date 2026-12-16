@@ -4,6 +4,7 @@
   become: true
   gather_facts: false
   vars:
+    lab_prefijo: "{{ xal_prefijo_lan | default(16) }}"
     b: "{{ ldap_base }}"
     ldaps: "ldaps://{{ fqdn_ldap }}"
     token_url: "{{ url_sso }}/realms/{{ realm }}/protocol/openid-connect/token"
@@ -11,6 +12,13 @@
   environment:
     LDAPTLS_CACERT: "{{ ca }}"
   tasks:
+    - name: Red | comprobar IP y prefijo de la interfaz creada por cloud-init
+      ansible.builtin.command: "ip -4 -o address show dev {{ iface_lan }}"
+      register: v_xal_red
+      changed_when: false
+      failed_when: (ip_idp ~ '/' ~ (lab_prefijo | string)) not in v_xal_red.stdout.split()
+      when: xal_red_cloud_init | default(false) | bool
+
     - name: DNS | resolución directa de cada nodo
       ansible.builtin.command: "dig +short @{{ ip_idp }} {{ item.key }}.{{ dominio_interno }} A"
       register: v_dns
@@ -37,6 +45,16 @@
       register: v_sso
       changed_when: false
       failed_when: v_sso.stdout | trim != ip_idp
+
+    - name: Validar rol dns
+      ansible.builtin.import_role:
+        name: dns
+        tasks_from: validar
+
+    - name: Validar rol zabbix_xalapa
+      ansible.builtin.import_role:
+        name: zabbix_xalapa
+        tasks_from: validar
 
     - name: TLS | comprobar cadena y nombre del certificado de cada servicio
       ansible.builtin.command:
@@ -119,34 +137,37 @@
       register: v_oidc
       failed_when: v_oidc.json.issuer != url_sso ~ '/realms/' ~ realm
 
-    - name: SSO | el usuario de prueba (creado en LDAP por código) obtiene token en Keycloak
-      ansible.builtin.uri:
-        url: "{{ token_url }}"
-        method: POST
-        body_format: form-urlencoded
-        body: {grant_type: password, client_id: validacion-raiz, scope: openid,
-               username: uprueba, password: "{{ vault_usuarios_clave_inicial }}"}
-        ca_path: "{{ ca }}"
-      register: v_tok
-      no_log: true
+    - name: SSO y MFA | pruebas de concesión directa exclusivas del laboratorio
+      when: idp_cliente_validacion | default(true) | bool and not (idp_oidc_produccion | default(false) | bool)
+      block:
+        - name: SSO | el usuario de prueba (creado en LDAP por código) obtiene token en Keycloak
+          ansible.builtin.uri:
+            url: "{{ token_url }}"
+            method: POST
+            body_format: form-urlencoded
+            body: {grant_type: password, client_id: validacion-raiz, scope: openid,
+                   username: uprueba, password: "{{ vault_usuarios_clave_inicial }}"}
+            ca_path: "{{ ca }}"
+          register: v_tok
+          no_log: true
 
-    - name: SSO | el token trae identidad y grupos del directorio
-      vars:
-        carga: "{{ ((v_tok.json.access_token.split('.')[1] | replace('-', '+') | replace('_', '/')) ~ '==') | b64decode | from_json }}"
-      ansible.builtin.assert:
-        that:
-          - carga.preferred_username == 'uprueba'
-          - carga.email == 'uprueba@' ~ dominio_publico
-          - "'calidad-exportacion' in carga.groups"
-        success_msg: "uprueba autenticado; grupos: {{ carga.groups }}"
+        - name: SSO | el token trae identidad y grupos del directorio
+          vars:
+            carga: "{{ ((v_tok.json.access_token.split('.')[1] | replace('-', '+') | replace('_', '/')) ~ '==') | b64decode | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - carga.preferred_username == 'uprueba'
+              - carga.email == 'uprueba@' ~ dominio_publico
+              - "'calidad-exportacion' in carga.groups"
+            success_msg: "uprueba autenticado; grupos: {{ carga.groups }}"
 
-    - name: MFA | una cuenta administrativa NO puede entrar solo con contraseña
-      ansible.builtin.uri:
-        url: "{{ token_url }}"
-        method: POST
-        body_format: form-urlencoded
-        body: {grant_type: password, client_id: validacion-raiz, scope: openid,
-               username: rsolis, password: "{{ vault_usuarios_clave_inicial }}"}
-        ca_path: "{{ ca }}"
-        status_code: [400, 401, 403]
-      no_log: true
+        - name: MFA | una cuenta administrativa NO puede entrar solo con contraseña
+          ansible.builtin.uri:
+            url: "{{ token_url }}"
+            method: POST
+            body_format: form-urlencoded
+            body: {grant_type: password, client_id: validacion-raiz, scope: openid,
+                   username: rsolis, password: "{{ vault_usuarios_clave_inicial }}"}
+            ca_path: "{{ ca }}"
+            status_code: [400, 401, 403]
+          no_log: true
